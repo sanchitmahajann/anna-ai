@@ -1,0 +1,58 @@
+# Cloud Run service configuration
+# Deploy with: gcloud run services replace cloudrun.yaml
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: product-image-processor
+  labels:
+    cloud.googleapis.com/location: us-central1
+spec:
+  template:
+    metadata:
+      annotations:
+        # Concurrency: 1 request per instance (safe for AI inference)
+        autoscaling.knative.dev/maxScale: "10"
+        autoscaling.knative.dev/minScale: "0"
+        run.googleapis.com/execution-environment: gen2
+        # Allow long-running requests for AI processing
+        run.googleapis.com/cpu-throttling: "false"
+    spec:
+      containerConcurrency: 1
+      timeoutSeconds: 300
+      serviceAccountName: IMAGE_PROCESSOR_SA_EMAIL
+      containers:
+        - image: ARTIFACT_REGISTRY_IMAGE_URL
+          ports:
+            - containerPort: 8080
+          resources:
+            limits:
+              cpu: "2"
+              memory: "2Gi"
+          env:
+            - name: GCP_PROJECT_ID
+              value: YOUR_PROJECT_ID
+            - name: GCS_BUCKET_NAME
+              value: YOUR_BUCKET_NAME
+            - name: IMAGE_PROCESSOR_PROVIDER
+              value: replicate
+            - name: AI_API_SECRET_NAME
+              value: ai-api-key
+            - name: PROCESSING_TIMEOUT_SECONDS
+              value: "300"
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 30
+            failureThreshold: 3
+  traffic:
+    - percent: 100
+      latestRevision: true
+
