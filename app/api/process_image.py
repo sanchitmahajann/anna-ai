@@ -2,20 +2,20 @@
 Image processing API endpoint.
 
 Handles the /process-image POST endpoint for image transformation.
+Pipeline: Input → Gemini Analysis → NanoBanana Generation → Output
 """
 
 import os
 import uuid
 import time
 import tempfile
-from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, File, Form, UploadFile, HTTPException
 from pydantic import BaseModel
 
 from app.config import get_config
-from app.services import GCSService, ImageProcessorFactory
+from app.services import GCSService, GeminiAnalyzer, ImageProcessorFactory
 from app.utils import (
     get_logger,
     set_request_context,
@@ -32,6 +32,7 @@ class ProcessImageResponse(BaseModel):
     """Successful image processing response."""
     
     image_url: str
+    analysis: Optional[dict] = None
 
 
 class ErrorResponse(BaseModel):
@@ -44,13 +45,14 @@ class ImageProcessingCoordinator:
     """
     Coordinates the image processing workflow.
     
-    Manages the flow: validate → upload → process → store → respond.
+    Pipeline: Validate → Upload → Gemini Analysis → NanoBanana Generation → Store → Respond
     """
     
     def __init__(self):
         self._validator = ImageValidator()
         self._gcs_service = GCSService()
-        self._processor = ImageProcessorFactory.create()
+        self._gemini = GeminiAnalyzer()
+        self._processor = ImageProcessorFactory.create("nanobanana")
         self._config = get_config()
     
     async def process(
@@ -59,8 +61,8 @@ class ImageProcessingCoordinator:
         file_content: bytes,
         file_name: str,
         content_type: str,
-        prompt: Optional[str] = None,
-    ) -> str:
+        include_analysis: bool = False,
+    ) -> tuple[str, Optional[dict]]:
         """
         Process an uploaded image through the AI pipeline.
         
@@ -69,10 +71,10 @@ class ImageProcessingCoordinator:
             file_content: Raw image bytes.
             file_name: Original filename.
             content_type: Declared MIME type.
-            prompt: Optional custom prompt.
+            include_analysis: Whether to include analysis in response.
         
         Returns:
-            URL to the processed image.
+            Tuple of (output_url, analysis_dict or None).
         
         Raises:
             HTTPException: On validation or processing errors.
@@ -81,7 +83,7 @@ class ImageProcessingCoordinator:
         temp_files = []
         
         try:
-            # Validate the image
+            # Step 1: Validate the image
             validation = self._validator.validate(file_content, content_type)
             
             if not validation.is_valid:
@@ -109,7 +111,7 @@ class ImageProcessingCoordinator:
             # Save input to temp file
             self._save_to_temp(file_content, input_path)
             
-            # Upload input to GCS
+            # Step 2: Upload input to GCS
             input_blob_name = f"inputs/{request_id}{extension}"
             self._gcs_service.upload_file(
                 input_path,
@@ -117,27 +119,38 @@ class ImageProcessingCoordinator:
                 validation.detected_mime_type,
             )
             
-            # Process the image
-            effective_prompt = prompt or self._config.image_processing.default_prompt
+            # Step 3: Analyze with Gemini
+            logger.info("Starting Gemini analysis")
+            analysis = self._gemini.analyze(input_path)
             
+            logger.info(
+                "Gemini analysis complete",
+                subject=analysis.subject,
+                category=analysis.category,
+                style=analysis.style_recommendation,
+                backdrop=analysis.backdrop_type,
+            )
+            
+            # Step 4: Generate with NanoBanana using Gemini's prompt
+            logger.info("Starting NanoBanana image generation")
             result = self._processor.process(
                 input_image_path=input_path,
-                prompt=effective_prompt,
+                prompt=analysis.generated_prompt,
                 output_path=output_path,
             )
             
             if not result.success:
                 logger.error(
-                    "Image processing failed",
+                    "Image generation failed",
                     error=result.error_message,
                     processing_time_ms=result.processing_time_ms,
                 )
                 raise HTTPException(
                     status_code=500,
-                    detail=f"Image processing failed: {result.error_message}",
+                    detail=f"Image generation failed: {result.error_message}",
                 )
             
-            # Upload output to GCS
+            # Step 5: Upload output to GCS
             output_blob_name = f"outputs/{request_id}{extension}"
             self._gcs_service.upload_file(
                 output_path,
@@ -145,18 +158,30 @@ class ImageProcessingCoordinator:
                 validation.detected_mime_type,
             )
             
-            # Generate signed URL for output
+            # Step 6: Generate signed URL for output
             output_url = self._gcs_service.generate_signed_url(output_blob_name)
             
             elapsed_ms = int((time.time() - start_time) * 1000)
             logger.info(
                 "Image processing completed",
                 total_time_ms=elapsed_ms,
-                ai_processing_time_ms=result.processing_time_ms,
+                generation_time_ms=result.processing_time_ms,
                 input_size=validation.file_size_bytes,
             )
             
-            return output_url
+            # Prepare analysis dict if requested
+            analysis_dict = None
+            if include_analysis:
+                analysis_dict = {
+                    "subject": analysis.subject,
+                    "category": analysis.category,
+                    "style": analysis.style_recommendation,
+                    "backdrop": analysis.backdrop_type,
+                    "lighting": analysis.lighting_suggestion,
+                    "prompt_used": analysis.generated_prompt,
+                }
+            
+            return output_url, analysis_dict
             
         finally:
             # Cleanup temp files
@@ -202,17 +227,22 @@ def get_coordinator() -> ImageProcessingCoordinator:
         500: {"model": ErrorResponse, "description": "Processing error"},
     },
     summary="Process product image",
-    description="Upload a product image to transform it into a marketable e-commerce photo.",
+    description="Upload a product image to transform it into a marketable e-commerce photo using Gemini + NanoBanana AI pipeline.",
 )
 async def process_image(
     image: UploadFile = File(..., description="Product image to process"),
-    prompt: Optional[str] = Form(None, description="Custom transformation prompt"),
+    include_analysis: bool = Form(False, description="Include Gemini analysis in response"),
 ) -> ProcessImageResponse:
     """
     Process an uploaded image and return the transformed result URL.
     
-    - Accepts JPEG, PNG, or WebP images up to 5MB
-    - Returns a signed GCS URL valid for 24 hours
+    Pipeline:
+    1. Gemini analyzes image to understand subject and context
+    2. Gemini generates optimized prompt (backdrop, lighting, style)
+    3. NanoBanana generates marketable product image
+    
+    Accepts JPEG, PNG, or WebP images up to 5MB.
+    Returns a signed GCS URL valid for 24 hours.
     """
     request_id = str(uuid.uuid4())
     set_request_context(request_id)
@@ -222,22 +252,21 @@ async def process_image(
             "Received image processing request",
             filename=image.filename,
             content_type=image.content_type,
-            has_custom_prompt=prompt is not None,
         )
         
         # Read file content
         file_content = await image.read()
         
         coordinator = get_coordinator()
-        output_url = await coordinator.process(
+        output_url, analysis = await coordinator.process(
             request_id=request_id,
             file_content=file_content,
             file_name=image.filename or "image",
             content_type=image.content_type or "application/octet-stream",
-            prompt=prompt,
+            include_analysis=include_analysis,
         )
         
-        return ProcessImageResponse(image_url=output_url)
+        return ProcessImageResponse(image_url=output_url, analysis=analysis)
         
     except HTTPException:
         raise
@@ -246,4 +275,3 @@ async def process_image(
         raise HTTPException(status_code=500, detail="Internal server error")
     finally:
         clear_request_context()
-

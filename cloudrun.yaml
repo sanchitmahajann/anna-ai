@@ -3,9 +3,9 @@
 apiVersion: serving.knative.dev/v1
 kind: Service
 metadata:
-  name: product-image-processor
+  name: anna-ai
   labels:
-    cloud.googleapis.com/location: us-central1
+    cloud.googleapis.com/location: asia-south1
 spec:
   template:
     metadata:
@@ -33,10 +33,10 @@ spec:
               value: YOUR_PROJECT_ID
             - name: GCS_BUCKET_NAME
               value: YOUR_BUCKET_NAME
-            - name: IMAGE_PROCESSOR_PROVIDER
-              value: replicate
-            - name: AI_API_SECRET_NAME
-              value: ai-api-key
+            - name: GEMINI_API_SECRET_NAME
+              value: gemini-api-key
+            - name: NANOBANANA_API_SECRET_NAME
+              value: nanobanana-api-key
             - name: PROCESSING_TIMEOUT_SECONDS
               value: "300"
           startupProbe:
@@ -55,4 +55,3 @@ spec:
   traffic:
     - percent: 100
       latestRevision: true
-

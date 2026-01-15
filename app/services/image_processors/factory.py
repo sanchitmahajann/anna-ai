@@ -4,11 +4,8 @@ Factory for creating image processor instances.
 Provides a vendor-agnostic way to instantiate processors.
 """
 
-from typing import Optional
-
 from app.services.image_processors.base import ImageProcessor
-from app.services.image_processors.replicate import ReplicateProcessor
-from app.config import get_config
+from app.services.image_processors.nanobanana import NanoBananaProcessor
 from app.utils import get_logger
 
 logger = get_logger(__name__)
@@ -18,21 +15,20 @@ class ImageProcessorFactory:
     """
     Factory for creating image processor instances.
     
-    Supports multiple providers with configuration-based selection.
+    Currently configured for NanoBanana as the default processor.
     """
     
-    # Registry of available processors
     PROCESSORS = {
-        "replicate": ReplicateProcessor,
+        "nanobanana": NanoBananaProcessor,
     }
     
     @classmethod
-    def create(cls, provider: Optional[str] = None) -> ImageProcessor:
+    def create(cls, provider: str = "nanobanana") -> ImageProcessor:
         """
         Create an image processor instance.
         
         Args:
-            provider: Provider name. If None, uses config default.
+            provider: Provider name. Defaults to nanobanana.
         
         Returns:
             ImageProcessor instance.
@@ -40,10 +36,6 @@ class ImageProcessorFactory:
         Raises:
             ValueError: If provider is not supported.
         """
-        if provider is None:
-            config = get_config()
-            provider = config.image_processing.provider
-        
         provider = provider.lower()
         
         if provider not in cls.PROCESSORS:
@@ -76,4 +68,3 @@ class ImageProcessorFactory:
     def available_providers(cls) -> list[str]:
         """Get list of available provider names."""
         return list(cls.PROCESSORS.keys())
-

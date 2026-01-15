@@ -1,0 +1,224 @@
+"""
+NanoBanana (Gemini Image Generation) implementation.
+
+Uses Google's Gemini image generation models (internally called NanoBanana)
+for product photo transformation.
+"""
+
+import base64
+import time
+from pathlib import Path
+from typing import Optional
+
+import google.generativeai as genai
+from google.generativeai.types import HarmCategory, HarmBlockThreshold
+
+from app.services.image_processors.base import ImageProcessor, ProcessingResult
+from app.services.secret_manager import SecretManagerService
+from app.utils import get_logger
+from app.config import get_config
+
+logger = get_logger(__name__)
+
+
+class NanoBananaProcessor(ImageProcessor):
+    """
+    Image processor using Google Gemini's image generation.
+    
+    NanoBanana is Google's internal name for Gemini image generation models.
+    This uses the Gemini API to generate professional product photos.
+    """
+    
+    # Model for image generation
+    IMAGE_MODEL = "gemini-2.0-flash-exp"  # Supports image generation
+    
+    def __init__(
+        self,
+        api_key: Optional[str] = None,
+        timeout_seconds: Optional[int] = None,
+    ):
+        """
+        Initialize NanoBanana (Gemini Image) processor.
+        
+        Args:
+            api_key: Gemini API key. If None, loads from Secret Manager.
+            timeout_seconds: Processing timeout in seconds.
+        """
+        config = get_config()
+        
+        self._api_key = api_key
+        self._timeout = timeout_seconds or config.image_processing.processing_timeout_seconds
+        self._model: Optional[genai.GenerativeModel] = None
+        self._secret_service: Optional[SecretManagerService] = None
+    
+    def _get_api_key(self) -> str:
+        """Get API key, loading from Secret Manager if needed."""
+        if self._api_key:
+            return self._api_key
+        
+        if self._secret_service is None:
+            self._secret_service = SecretManagerService()
+        
+        config = get_config()
+        # Use the same Gemini API key for image generation
+        self._api_key = self._secret_service.get_secret(config.gemini.secret_name)
+        return self._api_key
+    
+    def _get_model(self) -> genai.GenerativeModel:
+        """Get or create Gemini model instance."""
+        if self._model is None:
+            api_key = self._get_api_key()
+            genai.configure(api_key=api_key)
+            self._model = genai.GenerativeModel(self.IMAGE_MODEL)
+        return self._model
+    
+    def _load_image(self, image_path: str) -> dict:
+        """Load image for Gemini API."""
+        path = Path(image_path)
+        suffix = path.suffix.lower()
+        
+        mime_types = {
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".png": "image/png",
+            ".webp": "image/webp",
+        }
+        
+        mime_type = mime_types.get(suffix, "image/jpeg")
+        
+        with open(image_path, "rb") as f:
+            image_data = f.read()
+        
+        return {
+            "mime_type": mime_type,
+            "data": base64.b64encode(image_data).decode("utf-8"),
+        }
+    
+    def process(
+        self,
+        input_image_path: str,
+        prompt: str,
+        output_path: str,
+    ) -> ProcessingResult:
+        """
+        Process image using Gemini's image generation.
+        
+        Args:
+            input_image_path: Path to input image.
+            prompt: Transformation prompt (from Gemini analysis).
+            output_path: Path for output image.
+        
+        Returns:
+            ProcessingResult with status and output path.
+        """
+        start_time = time.time()
+        
+        try:
+            model = self._get_model()
+            
+            # Load input image
+            image_data = self._load_image(input_image_path)
+            image_part = {"inline_data": image_data}
+            
+            # Create generation prompt
+            generation_prompt = f"""Transform this product image into a professional e-commerce photograph.
+
+{prompt}
+
+Generate a new image that:
+1. Shows the same product from a similar angle
+2. Has the specified background and lighting
+3. Looks like a professional studio photograph
+4. Is suitable for an online store listing
+
+Output only the transformed product image."""
+
+            logger.info(
+                "Generating image with Gemini",
+                model=self.IMAGE_MODEL,
+                prompt_length=len(generation_prompt),
+            )
+            
+            # Configure safety settings to allow product images
+            safety_settings = {
+                HarmCategory.HARM_CATEGORY_HARASSMENT: HarmBlockThreshold.BLOCK_NONE,
+                HarmCategory.HARM_CATEGORY_HATE_SPEECH: HarmBlockThreshold.BLOCK_NONE,
+                HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE,
+                HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT: HarmBlockThreshold.BLOCK_NONE,
+            }
+            
+            # Generate image
+            response = model.generate_content(
+                [generation_prompt, image_part],
+                generation_config=genai.GenerationConfig(
+                    response_mime_type="image/jpeg",
+                ),
+                safety_settings=safety_settings,
+            )
+            
+            # Extract generated image
+            if response.candidates and len(response.candidates) > 0:
+                candidate = response.candidates[0]
+                
+                # Check for image in response
+                for part in candidate.content.parts:
+                    if hasattr(part, 'inline_data') and part.inline_data:
+                        # Save the generated image
+                        image_bytes = base64.b64decode(part.inline_data.data)
+                        with open(output_path, "wb") as f:
+                            f.write(image_bytes)
+                        
+                        elapsed_ms = self._elapsed_ms(start_time)
+                        logger.info(
+                            "Image generation complete",
+                            processing_time_ms=elapsed_ms,
+                            output_size=len(image_bytes),
+                        )
+                        
+                        return ProcessingResult(
+                            success=True,
+                            output_path=output_path,
+                            processing_time_ms=elapsed_ms,
+                        )
+            
+            # If no image was generated, return error
+            error_msg = "No image generated in response"
+            if response.candidates:
+                candidate = response.candidates[0]
+                if hasattr(candidate, 'finish_reason'):
+                    error_msg = f"Generation stopped: {candidate.finish_reason}"
+            
+            logger.error("Image generation failed", error=error_msg)
+            return ProcessingResult(
+                success=False,
+                error_message=error_msg,
+                processing_time_ms=self._elapsed_ms(start_time),
+            )
+            
+        except Exception as e:
+            logger.error("Image generation error", error=str(e))
+            return ProcessingResult(
+                success=False,
+                error_message=str(e),
+                processing_time_ms=self._elapsed_ms(start_time),
+            )
+    
+    def _elapsed_ms(self, start_time: float) -> int:
+        """Calculate elapsed time in milliseconds."""
+        return int((time.time() - start_time) * 1000)
+    
+    def health_check(self) -> bool:
+        """Check if Gemini API is accessible."""
+        try:
+            model = self._get_model()
+            # Simple test to verify API is working
+            response = model.generate_content("Say 'OK'")
+            return response is not None
+        except Exception as e:
+            logger.error("Health check failed", error=str(e))
+            return False
+    
+    @property
+    def provider_name(self) -> str:
+        """Return provider name."""
+        return "nanobanana"

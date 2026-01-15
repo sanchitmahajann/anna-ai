@@ -1,21 +1,26 @@
 """
 FastAPI application entry point.
 
-Configures and runs the image processing API.
+Configures and runs the image processing API with web interface.
 """
 
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import AsyncGenerator
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api import process_image_router
 from app.config import get_config
 from app.utils import setup_logging, get_logger
 
 logger = get_logger(__name__)
+
+# Path to static files
+STATIC_DIR = Path(__file__).parent / "static"
 
 
 @asynccontextmanager
@@ -33,7 +38,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             "Application starting",
             project_id=config.gcp.project_id,
             bucket=config.gcp.bucket_name,
-            processor=config.image_processing.provider,
         )
     except Exception as e:
         logger.error("Failed to load configuration", error=str(e))
@@ -53,24 +57,33 @@ def create_app() -> FastAPI:
         Configured FastAPI instance.
     """
     app = FastAPI(
-        title="Product Image Processor API",
+        title="Anna AI - Product Image Processor",
         description=(
             "AI-powered image processing service that transforms product photos "
-            "into professional e-commerce images. Upload a product image and receive "
-            "a marketable photo with clean background and studio lighting."
+            "into professional e-commerce images using Gemini Vision analysis "
+            "and NanoBanana image generation."
         ),
-        version="1.0.0",
+        version="2.0.0",
         lifespan=lifespan,
     )
     
-    # Register routers
+    # Mount static files
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+    
+    # Register API routers
     app.include_router(process_image_router, tags=["Image Processing"])
     
-    # Add health check endpoint
+    # Root route - serve web interface
+    @app.get("/", include_in_schema=False)
+    async def root() -> FileResponse:
+        """Serve the web interface."""
+        return FileResponse(STATIC_DIR / "index.html")
+    
+    # Health check endpoint
     @app.get("/health", tags=["Health"])
     async def health_check() -> dict:
         """Check if the service is healthy."""
-        return {"status": "healthy"}
+        return {"status": "healthy", "version": "2.0.0"}
     
     # Global exception handler
     @app.exception_handler(Exception)
@@ -99,4 +112,3 @@ if __name__ == "__main__":
         port=port,
         reload=os.getenv("DEBUG", "false").lower() == "true",
     )
-

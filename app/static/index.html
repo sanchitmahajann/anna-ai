@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anna AI | Product Image Transformer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+    <div class="background-pattern"></div>
+    
+    <main class="container">
+        <header class="header">
+            <div class="logo">
+                <div class="logo-icon">
+                    <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="20" cy="20" r="18" stroke="currentColor" stroke-width="2"/>
+                        <path d="M12 28L20 12L28 28" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle cx="20" cy="22" r="4" fill="currentColor"/>
+                    </svg>
+                </div>
+                <span class="logo-text">Anna AI</span>
+            </div>
+            <p class="tagline">Transform product photos into marketable images</p>
+        </header>
+
+        <div class="workspace">
+            <!-- Upload Section -->
+            <section class="upload-section">
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-content">
+                        <div class="upload-icon">
+                            <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M8 32L8 36C8 38.2091 9.79086 40 12 40L36 40C38.2091 40 40 38.2091 40 36L40 32" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+                                <path d="M24 32L24 8" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+                                <path d="M16 16L24 8L32 16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                        <h3>Drop your product image here</h3>
+                        <p>or click to browse</p>
+                        <span class="file-types">JPEG, PNG, WebP • Max 5MB</span>
+                    </div>
+                    <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" hidden>
+                </div>
+
+                <!-- Preview -->
+                <div class="preview-container" id="previewContainer">
+                    <div class="preview-header">
+                        <span>Original Image</span>
+                        <button class="btn-clear" id="clearBtn">
+                            <svg viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z"/>
+                            </svg>
+                            Clear
+                        </button>
+                    </div>
+                    <div class="preview-image-wrapper">
+                        <img id="previewImage" src="" alt="Preview">
+                    </div>
+                </div>
+            </section>
+
+            <!-- Action Section -->
+            <section class="action-section">
+                <button class="btn-transform" id="transformBtn" disabled>
+                    <span class="btn-text">Transform Image</span>
+                    <span class="btn-loading">
+                        <svg class="spinner" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none" stroke-dasharray="31.4 31.4" stroke-linecap="round"/>
+                        </svg>
+                        Processing...
+                    </span>
+                </button>
+                
+                <div class="pipeline-info">
+                    <div class="pipeline-step">
+                        <div class="step-icon gemini">G</div>
+                        <span>Gemini analyzes context</span>
+                    </div>
+                    <div class="pipeline-arrow">→</div>
+                    <div class="pipeline-step">
+                        <div class="step-icon nano">N</div>
+                        <span>NanoBanana generates</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Result Section -->
+            <section class="result-section" id="resultSection">
+                <div class="result-header">
+                    <h3>Marketable Image</h3>
+                    <div class="result-actions">
+                        <button class="btn-download" id="downloadBtn">
+                            <svg viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M10.75 2.75a.75.75 0 00-1.5 0v8.614L6.295 8.235a.75.75 0 10-1.09 1.03l4.25 4.5a.75.75 0 001.09 0l4.25-4.5a.75.75 0 00-1.09-1.03l-2.955 3.129V2.75z"/>
+                                <path d="M3.5 12.75a.75.75 0 00-1.5 0v2.5A2.75 2.75 0 004.75 18h10.5A2.75 2.75 0 0018 15.25v-2.5a.75.75 0 00-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5z"/>
+                            </svg>
+                            Download
+                        </button>
+                    </div>
+                </div>
+                <div class="result-image-wrapper">
+                    <img id="resultImage" src="" alt="Result">
+                </div>
+                
+                <!-- Analysis Panel -->
+                <div class="analysis-panel" id="analysisPanel">
+                    <h4>AI Analysis</h4>
+                    <div class="analysis-grid" id="analysisGrid"></div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Error Toast -->
+        <div class="toast error" id="errorToast">
+            <svg viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.28 7.22a.75.75 0 00-1.06 1.06L8.94 10l-1.72 1.72a.75.75 0 101.06 1.06L10 11.06l1.72 1.72a.75.75 0 101.06-1.06L11.06 10l1.72-1.72a.75.75 0 00-1.06-1.06L10 8.94 8.28 7.22z" clip-rule="evenodd"/>
+            </svg>
+            <span id="errorMessage"></span>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>Powered by Gemini Vision & NanoBanana AI</p>
+    </footer>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

@@ -17,15 +17,21 @@ class GCPConfig:
     
     project_id: str
     bucket_name: str
+
+
+@dataclass(frozen=True)
+class GeminiConfig:
+    """Gemini API configuration (used for both analysis and image generation)."""
+    
     secret_name: str
+    analysis_model: str
+    image_model: str
 
 
 @dataclass(frozen=True)
 class ImageProcessingConfig:
     """Image processing settings."""
     
-    provider: str
-    default_prompt: str
     max_file_size_bytes: int
     allowed_mime_types: tuple[str, ...]
     processing_timeout_seconds: int
@@ -36,13 +42,10 @@ class AppConfig:
     """Root application configuration."""
     
     gcp: GCPConfig
+    gemini: GeminiConfig
     image_processing: ImageProcessingConfig
     debug: bool
 
-
-DEFAULT_PROMPT = """Transform this product photo into a professional e-commerce image.
-Clean white background, studio lighting, realistic soft shadow beneath the product,
-accurate colors, sharp focus, no text, no watermark, no added branding."""
 
 ALLOWED_MIME_TYPES = ("image/jpeg", "image/png", "image/webp")
 MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
@@ -66,12 +69,16 @@ def get_config() -> AppConfig:
     gcp_config = GCPConfig(
         project_id=_get_env("GCP_PROJECT_ID"),
         bucket_name=_get_env("GCS_BUCKET_NAME"),
-        secret_name=_get_env("AI_API_SECRET_NAME", "ai-api-key"),
+    )
+    
+    # Single Gemini config for both analysis and image generation (NanoBanana)
+    gemini_config = GeminiConfig(
+        secret_name=_get_env("GEMINI_API_SECRET_NAME", "gemini-api-key"),
+        analysis_model=_get_env("GEMINI_ANALYSIS_MODEL", "gemini-1.5-flash"),
+        image_model=_get_env("GEMINI_IMAGE_MODEL", "gemini-2.0-flash-exp"),
     )
     
     image_config = ImageProcessingConfig(
-        provider=_get_env("IMAGE_PROCESSOR_PROVIDER", "replicate"),
-        default_prompt=_get_env("DEFAULT_IMAGE_PROMPT", DEFAULT_PROMPT),
         max_file_size_bytes=int(_get_env("MAX_FILE_SIZE_BYTES", str(MAX_FILE_SIZE_BYTES))),
         allowed_mime_types=ALLOWED_MIME_TYPES,
         processing_timeout_seconds=int(_get_env("PROCESSING_TIMEOUT_SECONDS", "300")),
@@ -79,7 +86,7 @@ def get_config() -> AppConfig:
     
     return AppConfig(
         gcp=gcp_config,
+        gemini=gemini_config,
         image_processing=image_config,
         debug=_get_env("DEBUG", "false").lower() == "true",
     )
-

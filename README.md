@@ -1,18 +1,43 @@
-# Product Image Processor API
+# Anna AI - Product Image Processor
 
-AI-powered image processing service that transforms product photos into professional e-commerce images. Built for Google Cloud Platform with Cloud Run deployment.
+AI-powered image processing service that transforms product photos into professional e-commerce images. Uses **Gemini Vision** for intelligent context analysis and **NanoBanana** for image generation.
 
 ## Features
 
-- **AI Image Transformation**: Converts product photos into marketable e-commerce images
-- **Vendor-Agnostic Processing**: Abstraction layer supports multiple AI providers
+- **Smart Analysis**: Gemini Vision analyzes products to understand context (modern vs traditional, appropriate backdrop, lighting)
+- **AI Image Generation**: NanoBanana transforms images based on Gemini's analysis
+- **Web Interface**: Beautiful drag-and-drop UI for image upload and download
+- **API Access**: REST API for integration with other services
 - **Cloud-Native**: Built for GCP with Cloud Run, GCS, and Secret Manager
-- **Production-Ready**: Structured logging, error handling, and health checks
 
 ## Architecture
 
 ```
-Client → FastAPI (Cloud Run) → AI Processor (Replicate) → GCS → Signed URL
+                    ┌─────────────────┐
+                    │   Web UI / API  │
+                    └────────┬────────┘
+                             │
+                    ┌────────▼────────┐
+                    │  Upload Image   │
+                    └────────┬────────┘
+                             │
+                    ┌────────▼────────┐
+                    │ Gemini Vision   │
+                    │ - Analyze image │
+                    │ - Detect subject│
+                    │ - Choose style  │
+                    │ - Generate prompt│
+                    └────────┬────────┘
+                             │
+                    ┌────────▼────────┐
+                    │   NanoBanana    │
+                    │ - img2img gen   │
+                    │ - Apply style   │
+                    └────────┬────────┘
+                             │
+                    ┌────────▼────────┐
+                    │  Return Result  │
+                    └─────────────────┘
 ```
 
 ## Project Structure
@@ -21,15 +46,20 @@ Client → FastAPI (Cloud Run) → AI Processor (Replicate) → GCS → Signed U
 app/
 ├── main.py                      # FastAPI entry point
 ├── config.py                    # Configuration management
+├── static/                      # Web interface
+│   ├── index.html
+│   ├── styles.css
+│   └── app.js
 ├── api/
 │   └── process_image.py         # /process-image endpoint
 ├── services/
-│   ├── gcs_service.py           # Google Cloud Storage operations
+│   ├── gcs_service.py           # Google Cloud Storage
 │   ├── secret_manager.py        # Secret Manager access
+│   ├── gemini_analyzer.py       # Gemini Vision analysis
 │   └── image_processors/
 │       ├── base.py              # Abstract processor interface
 │       ├── factory.py           # Processor factory
-│       └── replicate.py         # Replicate API implementation
+│       └── nanobanana.py        # NanoBanana implementation
 └── utils/
     ├── file_validation.py       # Image validation
     └── logger.py                # Structured logging
@@ -46,238 +76,129 @@ Transform a product image into a professional e-commerce photo.
 Content-Type: multipart/form-data
 ```
 
-| Field  | Type   | Required | Description                    |
-|--------|--------|----------|--------------------------------|
-| image  | File   | Yes      | Product image (JPEG/PNG/WebP)  |
-| prompt | String | No       | Custom transformation prompt   |
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| image | File | Yes | Product image (JPEG/PNG/WebP, max 5MB) |
+| include_analysis | Boolean | No | Include Gemini analysis in response |
 
 **Response (200 OK):**
 ```json
 {
-  "image_url": "https://storage.googleapis.com/..."
+  "image_url": "https://storage.googleapis.com/...",
+  "analysis": {
+    "subject": "red leather handbag",
+    "category": "fashion",
+    "style": "luxury minimalist",
+    "backdrop": "gradient gray",
+    "lighting": "soft studio lighting",
+    "prompt_used": "Professional e-commerce..."
+  }
 }
 ```
 
-**Response (4xx/5xx Error):**
-```json
-{
-  "error": "reason"
-}
-```
+## Web Interface
 
-### Validation Rules
+Access the web UI at the root URL (`/`):
 
-- **Allowed types**: `image/jpeg`, `image/png`, `image/webp`
-- **Max file size**: 5 MB
-- **Corrupt images**: Rejected with 400 error
+- Drag and drop or click to upload images
+- See AI analysis results
+- Download processed images
+- Works on desktop and mobile
 
 ## Local Development
 
 ### Prerequisites
 
 - Python 3.12+
-- GCP project with enabled APIs:
-  - Cloud Storage
-  - Secret Manager
-- Service account key (for local development)
+- GCP project with enabled APIs
+- Gemini API key
+- NanoBanana API key
 
 ### Setup
 
 1. **Clone and install dependencies:**
-   ```bash
+   ```powershell
+   cd C:\Users\Sanchit\Desktop\pipeline
    python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
+   .\venv\Scripts\Activate.ps1
    pip install -r requirements.txt
    ```
 
-2. **Configure environment variables:**
-   ```bash
-   export GCP_PROJECT_ID=your-project-id
-   export GCS_BUCKET_NAME=your-bucket-name
-   export AI_API_SECRET_NAME=ai-api-key
-   export IMAGE_PROCESSOR_PROVIDER=replicate
-   export GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json
+2. **Set environment variables:**
+   ```powershell
+   $env:GCP_PROJECT_ID = "anna-ai-a3ddd"
+   $env:GCS_BUCKET_NAME = "anna-ai-images"
+   $env:GEMINI_API_SECRET_NAME = "gemini-api-key"
+   $env:NANOBANANA_API_SECRET_NAME = "nanobanana-api-key"
+   $env:GOOGLE_APPLICATION_CREDENTIALS = ".\service-account.json"
    ```
 
 3. **Run locally:**
-   ```bash
+   ```powershell
    python -m app.main
    ```
 
-   Or with uvicorn directly:
-   ```bash
-   uvicorn app.main:app --reload --port 8080
-   ```
+4. **Access:**
+   - Web UI: http://localhost:8080
+   - API Docs: http://localhost:8080/docs
 
-4. **Access API docs:**
-   Open http://localhost:8080/docs
+## GCP Setup (Web Console)
 
-## GCP Deployment
+### 1. Enable APIs
+Go to [APIs & Services](https://console.cloud.google.com/apis/library):
+- Cloud Run API
+- Cloud Storage API
+- Secret Manager API
+- Artifact Registry API
+- Cloud Build API
 
-### 1. Create GCP Resources
+### 2. Create GCS Bucket
+Go to [Cloud Storage](https://console.cloud.google.com/storage):
+1. Click **Create**
+2. Name: `anna-ai-images`
+3. Region: `asia-south1 (Mumbai)`
+4. Add lifecycle rule: Delete after 1 day
 
-```bash
-# Set variables
-PROJECT_ID=your-project-id
-REGION=us-central1
-BUCKET_NAME=your-bucket-name
-SA_NAME=image-processor-sa
+### 3. Create Secrets
+Go to [Secret Manager](https://console.cloud.google.com/security/secret-manager):
 
-# Enable APIs
-gcloud services enable \
-  run.googleapis.com \
-  storage.googleapis.com \
-  secretmanager.googleapis.com \
-  artifactregistry.googleapis.com
+**Gemini API Key:**
+1. Click **Create Secret**
+2. Name: `gemini-api-key`
+3. Value: Your Gemini API key from [Google AI Studio](https://makersuite.google.com/app/apikey)
 
-# Create service account
-gcloud iam service-accounts create $SA_NAME \
-  --display-name="Image Processor Service Account"
+**NanoBanana API Key:**
+1. Click **Create Secret**
+2. Name: `nanobanana-api-key`
+3. Value: Your NanoBanana API key
 
-# Grant permissions
-gcloud projects add-iam-policy-binding $PROJECT_ID \
-  --member="serviceAccount:$SA_NAME@$PROJECT_ID.iam.gserviceaccount.com" \
-  --role="roles/storage.objectAdmin"
+### 4. Create Service Account
+Go to [IAM & Admin > Service Accounts](https://console.cloud.google.com/iam-admin/serviceaccounts):
+1. Click **Create Service Account**
+2. Name: `image-processor-sa`
+3. Add roles:
+   - Storage Object Admin
+   - Secret Manager Secret Accessor
+4. Create and download JSON key
 
-gcloud projects add-iam-policy-binding $PROJECT_ID \
-  --member="serviceAccount:$SA_NAME@$PROJECT_ID.iam.gserviceaccount.com" \
-  --role="roles/secretmanager.secretAccessor"
-
-# Create GCS bucket with lifecycle rule
-gsutil mb -l $REGION gs://$BUCKET_NAME
-
-# Set lifecycle rule (auto-delete after 24 hours)
-cat > /tmp/lifecycle.json << 'EOF'
-{
-  "lifecycle": {
-    "rule": [
-      {
-        "action": {"type": "Delete"},
-        "condition": {"age": 1}
-      }
-    ]
-  }
-}
-EOF
-gsutil lifecycle set /tmp/lifecycle.json gs://$BUCKET_NAME
-
-# Create secret for AI API key
-echo -n "your-replicate-api-key" | \
-  gcloud secrets create ai-api-key --data-file=-
-```
-
-### 2. Build and Push Container
-
-```bash
-# Create Artifact Registry repository
-gcloud artifacts repositories create image-processor \
-  --repository-format=docker \
-  --location=$REGION
-
-# Configure Docker
-gcloud auth configure-docker $REGION-docker.pkg.dev
-
-# Build and push
-docker build -t $REGION-docker.pkg.dev/$PROJECT_ID/image-processor/api:latest .
-docker push $REGION-docker.pkg.dev/$PROJECT_ID/image-processor/api:latest
-```
-
-### 3. Deploy to Cloud Run
-
-```bash
-gcloud run deploy product-image-processor \
-  --image=$REGION-docker.pkg.dev/$PROJECT_ID/image-processor/api:latest \
-  --region=$REGION \
-  --platform=managed \
-  --allow-unauthenticated \
-  --service-account=$SA_NAME@$PROJECT_ID.iam.gserviceaccount.com \
-  --set-env-vars="GCP_PROJECT_ID=$PROJECT_ID,GCS_BUCKET_NAME=$BUCKET_NAME,IMAGE_PROCESSOR_PROVIDER=replicate,AI_API_SECRET_NAME=ai-api-key" \
-  --timeout=300 \
-  --concurrency=1 \
-  --cpu=2 \
-  --memory=2Gi
-```
-
-### Alternative: Deploy with YAML
-
-```bash
-# Edit cloudrun.yaml with your values, then:
-gcloud run services replace cloudrun.yaml --region=$REGION
-```
-
-## Example Usage
-
-### cURL
-
-```bash
-# Basic usage
-curl -X POST "https://your-service-url.run.app/process-image" \
-  -F "image=@product.jpg" \
-  -o response.json
-
-# With custom prompt
-curl -X POST "https://your-service-url.run.app/process-image" \
-  -F "image=@product.jpg" \
-  -F "prompt=Transform into a luxury product shot with dark background" \
-  -o response.json
-```
-
-### Python
-
-```python
-import requests
-
-url = "https://your-service-url.run.app/process-image"
-
-with open("product.jpg", "rb") as f:
-    response = requests.post(
-        url,
-        files={"image": ("product.jpg", f, "image/jpeg")},
-        data={"prompt": "Professional e-commerce photo"}
-    )
-
-print(response.json())
-# {"image_url": "https://storage.googleapis.com/..."}
-```
-
-## Swapping Image Processors
-
-The service uses a vendor-agnostic abstraction layer. To add a new processor:
-
-1. **Create implementation in `app/services/image_processors/`:**
-
-   ```python
-   from app.services.image_processors.base import ImageProcessor, ProcessingResult
-
-   class MyProcessor(ImageProcessor):
-       def process(self, input_image_path: str, prompt: str, output_path: str) -> ProcessingResult:
-           # Your implementation
-           pass
-       
-       def health_check(self) -> bool:
-           return True
-       
-       @property
-       def provider_name(self) -> str:
-           return "myprovider"
-   ```
-
-2. **Register in factory (`app/services/image_processors/factory.py`):**
-
-   ```python
-   from app.services.image_processors.myprovider import MyProcessor
-
-   class ImageProcessorFactory:
-       PROCESSORS = {
-           "replicate": ReplicateProcessor,
-           "myprovider": MyProcessor,  # Add here
-       }
-   ```
-
-3. **Set environment variable:**
-   ```bash
-   export IMAGE_PROCESSOR_PROVIDER=myprovider
-   ```
+### 5. Deploy to Cloud Run
+Go to [Cloud Run](https://console.cloud.google.com/run):
+1. Click **Create Service**
+2. Select **Continuously deploy from a repository**
+3. Connect GitHub → Select `sanchitmahajann/anna-ai`
+4. Configure:
+   - Region: `asia-south1`
+   - Memory: 2 GiB
+   - CPU: 2
+   - Timeout: 300s
+   - Concurrency: 1
+5. Add environment variables:
+   - `GCP_PROJECT_ID`: anna-ai-a3ddd
+   - `GCS_BUCKET_NAME`: anna-ai-images
+   - `GEMINI_API_SECRET_NAME`: gemini-api-key
+   - `NANOBANANA_API_SECRET_NAME`: nanobanana-api-key
+6. Select service account: `image-processor-sa`
+7. Click **Create**
 
 ## Configuration
 
@@ -285,44 +206,78 @@ The service uses a vendor-agnostic abstraction layer. To add a new processor:
 |----------|-------------|---------|
 | `GCP_PROJECT_ID` | GCP project ID | Required |
 | `GCS_BUCKET_NAME` | Storage bucket name | Required |
-| `AI_API_SECRET_NAME` | Secret Manager secret name | `ai-api-key` |
-| `IMAGE_PROCESSOR_PROVIDER` | AI provider name | `replicate` |
+| `GEMINI_API_SECRET_NAME` | Gemini API key secret name | `gemini-api-key` |
+| `NANOBANANA_API_SECRET_NAME` | NanoBanana API key secret name | `nanobanana-api-key` |
 | `PROCESSING_TIMEOUT_SECONDS` | AI processing timeout | `300` |
 | `MAX_FILE_SIZE_BYTES` | Max upload size | `5242880` (5MB) |
-| `DEFAULT_IMAGE_PROMPT` | Default transformation prompt | See config.py |
 | `DEBUG` | Enable debug logging | `false` |
 | `PORT` | Server port | `8080` |
 
+## Example Usage
+
+### cURL
+
+```bash
+# Basic usage
+curl -X POST "https://your-service.run.app/process-image" \
+  -F "image=@product.jpg"
+
+# With analysis
+curl -X POST "https://your-service.run.app/process-image" \
+  -F "image=@product.jpg" \
+  -F "include_analysis=true"
+```
+
+### Python
+
+```python
+import requests
+
+url = "https://your-service.run.app/process-image"
+
+with open("product.jpg", "rb") as f:
+    response = requests.post(
+        url,
+        files={"image": ("product.jpg", f, "image/jpeg")},
+        data={"include_analysis": "true"}
+    )
+
+result = response.json()
+print(f"Image URL: {result['image_url']}")
+print(f"Analysis: {result['analysis']}")
+```
+
+## Pipeline Details
+
+### Gemini Analysis
+
+Gemini Vision analyzes the input image and determines:
+- **Subject**: What the product is
+- **Category**: Product category (fashion, electronics, etc.)
+- **Style**: Modern, traditional, luxury, rustic, etc.
+- **Backdrop**: White, gradient, lifestyle, traditional fabric, etc.
+- **Lighting**: Studio, natural, dramatic, warm ambient
+- **Color Palette**: Complementary colors for the scene
+
+### Generated Prompt Example
+
+For a traditional Indian brass lamp, Gemini might generate:
+
+```
+Professional e-commerce product photograph of ornate brass diya lamp.
+Traditional Indian aesthetic with warm fabric backdrop.
+Warm ambient lighting, rich gold and burgundy color scheme.
+Sharp focus on the product, realistic soft shadow beneath.
+High-quality commercial photography, no text, no watermark.
+```
+
 ## Known Limitations
 
-1. **Synchronous Processing**: Requests block until AI processing completes (can take 30-120 seconds)
-2. **No Authentication**: Service is publicly accessible (add Cloud IAM for production)
-3. **Single Provider**: Only Replicate is implemented (add more as needed)
-4. **No Retry Logic**: Failed AI requests are not automatically retried
-5. **Image Size**: Large images may timeout; preprocessing not included
-6. **Rate Limits**: Subject to Replicate API rate limits
-
-## Monitoring
-
-Logs are structured for Google Cloud Logging:
-
-```json
-{
-  "severity": "INFO",
-  "timestamp": "2024-01-15T10:30:00.000Z",
-  "message": "Image processing completed",
-  "request_id": "abc-123",
-  "processing_time_ms": 45000,
-  "input_size": 1234567
-}
-```
-
-View logs in Cloud Console or via CLI:
-```bash
-gcloud logging read "resource.type=cloud_run_revision AND resource.labels.service_name=product-image-processor" --limit=50
-```
+1. **Processing Time**: Expect 30-120 seconds for AI processing
+2. **No Authentication**: Add Cloud IAM for production
+3. **Rate Limits**: Subject to Gemini and NanoBanana API limits
+4. **Image Size**: Large images may timeout
 
 ## License
 
 MIT
-
