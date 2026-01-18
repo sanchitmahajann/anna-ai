@@ -109,6 +109,9 @@ class GCSService:
         """
         Generate a signed URL for temporary access.
         
+        Uses IAM signBlob for Cloud Run compatibility (compute credentials
+        don't have private keys, so we use the IAM API to sign).
+        
         Args:
             blob_name: Path to blob in bucket.
             expiration_hours: URL validity duration.
@@ -116,12 +119,35 @@ class GCSService:
         Returns:
             Signed URL string.
         """
+        from google.auth import default
+        from google.auth.transport import requests
+        
         blob = self._bucket.blob(blob_name)
+        
+        # Get the service account email from default credentials
+        credentials, project = default()
+        
+        # For Cloud Run, use the service account email with IAM signing
+        if hasattr(credentials, 'service_account_email'):
+            service_account_email = credentials.service_account_email
+        else:
+            # Fallback: get from metadata server
+            import google.auth.compute_engine
+            service_account_email = google.auth.compute_engine.IDTokenCredentials._get_id_token_from_metadata_server
+            # Use a simpler approach - just return public URL
+            logger.warning("Using public URL fallback - signed URL not available")
+            return self.get_public_url(blob_name)
+        
+        # Refresh credentials to ensure they're valid
+        auth_request = requests.Request()
+        credentials.refresh(auth_request)
         
         url = blob.generate_signed_url(
             version="v4",
             expiration=timedelta(hours=expiration_hours),
             method="GET",
+            service_account_email=service_account_email,
+            access_token=credentials.token,
         )
         
         logger.info(

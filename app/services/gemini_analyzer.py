@@ -42,24 +42,21 @@ class GeminiAnalyzer:
     image generation models.
     """
     
-    ANALYSIS_PROMPT = """Analyze this product image and provide detailed context for creating a professional e-commerce photo.
-
-Respond in JSON format with these exact fields:
-{
-    "subject": "Brief description of the product (e.g., 'red leather handbag', 'wooden dining table')",
-    "category": "Product category (e.g., 'fashion', 'furniture', 'electronics', 'jewelry', 'food')",
-    "style_recommendation": "Recommended style (e.g., 'modern minimalist', 'luxury', 'rustic', 'traditional Indian', 'contemporary')",
-    "backdrop_type": "Suggested backdrop (e.g., 'clean white', 'gradient gray', 'lifestyle setting', 'traditional fabric', 'marble surface')",
-    "lighting_suggestion": "Lighting style (e.g., 'soft studio lighting', 'dramatic shadows', 'natural daylight', 'warm ambient')",
-    "color_palette": "Complementary colors for the scene (e.g., 'neutral tones', 'warm earth colors', 'cool blues')",
-    "additional_context": "Any cultural, seasonal, or market-specific considerations"
-}
-
-Be specific and consider:
-- The product's apparent target market
-- Cultural context (especially for Indian market if applicable)
-- Whether the product suits modern or traditional aesthetics
-- Optimal presentation for e-commerce conversion"""
+    ANALYSIS_PROMPT = """Analyze this product image and provide detailed context for creating a high-quality lifestyle marketing photograph.
+    
+    Respond in JSON format with these exact fields:
+    {
+        "subject": "Detailed description of the product visually (e.g., 'emerald green silk saree with intricate gold zari border')",
+        "category": "Product category",
+        "style_recommendation": "Aesthetic style (e.g., 'elegant traditional', 'modern chic', 'rustic')",
+        "suggested_model": "Description of a suitable model to wear/use the product (e.g., 'Indian woman in her 20s with traditional jewelry', 'professional business man in suit')",
+        "suggested_setting": "A specific, realistic environment (e.g., 'a sunlit heritage courtyard with sandstone pillars', 'modern office boardroom with glass walls')",
+        "lighting_suggestion": "Lighting mood (e.g., 'golden hour natural light', 'dramatic cinematic lighting')",
+        "color_palette": "Complementary colors",
+        "additional_context": "Any specific details to ensure cultural or market relevance"
+    }
+    
+    Focus on creating a "lifestyle" context where the product is being used or worn by a model."""
 
     def __init__(self, api_key: Optional[str] = None):
         """
@@ -159,10 +156,10 @@ Be specific and consider:
         analysis = ImageAnalysis(
             subject=analysis_data.get("subject", "product"),
             category=analysis_data.get("category", "general"),
-            style_recommendation=analysis_data.get("style_recommendation", "modern minimalist"),
-            backdrop_type=analysis_data.get("backdrop_type", "clean white"),
-            lighting_suggestion=analysis_data.get("lighting_suggestion", "soft studio lighting"),
-            color_palette=analysis_data.get("color_palette", "neutral tones"),
+            style_recommendation=analysis_data.get("style_recommendation", "professional"),
+            backdrop_type=analysis_data.get("suggested_setting", "clean studio background"),
+            lighting_suggestion=analysis_data.get("lighting_suggestion", "soft lighting"),
+            color_palette=analysis_data.get("color_palette", "neutral"),
             additional_context=analysis_data.get("additional_context", ""),
             generated_prompt=generated_prompt,
         )
@@ -179,17 +176,28 @@ Be specific and consider:
     def _build_generation_prompt(self, analysis: dict) -> str:
         """Build optimized prompt for image generation."""
         subject = analysis.get("subject", "product")
-        backdrop = analysis.get("backdrop_type", "clean white background")
-        lighting = analysis.get("lighting_suggestion", "soft studio lighting")
-        style = analysis.get("style_recommendation", "professional")
-        colors = analysis.get("color_palette", "neutral tones")
+        model = analysis.get("suggested_model", "a professional model")
+        setting = analysis.get("suggested_setting", "a professional studio setting")
+        lighting = analysis.get("lighting_suggestion", "soft professional lighting")
+        style = analysis.get("style_recommendation", "high-end editorial")
+        context = analysis.get("additional_context", "")
         
-        prompt = f"""Professional e-commerce product photograph of {subject}.
-{style} aesthetic with {backdrop}.
-{lighting}, {colors} color scheme.
-Sharp focus on the product, realistic soft shadow beneath.
-High-quality commercial photography, no text, no watermark, no added branding.
-Clean, marketable product image ready for online store."""
+        # Structured prompt based on "Nano Banana Pro" best practices and user request
+        prompt = f"""You have a product photo. Do not change the details of the product. Imagine it on a model.
+        
+        Displaying this product: {subject}.
+        
+        SCENE DESCRIPTION:
+        Featured on {model}, positioned in {setting}.
+        The scene uses {lighting} to highlight the product details.
+        
+        STYLE:
+        {style} aesthetic. {context}
+        
+        TECHNICAL DETAILS:
+        Photorealistic, 8k resolution, highly detailed, shot on 85mm lens, f/1.8 aperture for depth of field.
+        Final photo shall be used for marketing purposes of this product.
+        No text, no watermarks, no distortions."""
         
         return prompt
     
@@ -199,7 +207,8 @@ Clean, marketable product image ready for online store."""
             "subject": "product",
             "category": "general",
             "style_recommendation": "modern minimalist",
-            "backdrop_type": "clean white background",
+            "suggested_model": "a model suitable for the product",
+            "suggested_setting": "clean studio background",
             "lighting_suggestion": "soft studio lighting",
             "color_palette": "neutral tones",
             "additional_context": "",

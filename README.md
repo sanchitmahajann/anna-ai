@@ -111,30 +111,31 @@ Access the web UI at the root URL (`/`):
 
 - Python 3.12+
 - GCP project with enabled APIs
-- Gemini API key
-- NanoBanana API key
+- Gemini API key (used for both analysis and image generation)
+
+> **Note**: NanoBanana is Google's internal name for Gemini image generation. Only one Gemini API key is needed.
 
 ### Setup
 
 1. **Clone and install dependencies:**
-   ```powershell
-   cd C:\Users\Sanchit\Desktop\pipeline
+   ```bash
+   git clone https://github.com/sanchitmahajann/anna-ai.git
+   cd anna-ai
    python -m venv venv
-   .\venv\Scripts\Activate.ps1
+   source venv/bin/activate  # On Windows: venv\Scripts\activate
    pip install -r requirements.txt
    ```
 
 2. **Set environment variables:**
-   ```powershell
-   $env:GCP_PROJECT_ID = "anna-ai-a3ddd"
-   $env:GCS_BUCKET_NAME = "anna-ai-images"
-   $env:GEMINI_API_SECRET_NAME = "gemini-api-key"
-   $env:NANOBANANA_API_SECRET_NAME = "nanobanana-api-key"
-   $env:GOOGLE_APPLICATION_CREDENTIALS = ".\service-account.json"
+   ```bash
+   export GCP_PROJECT_ID="anna-ai-a3ddd"
+   export GCS_BUCKET_NAME="anna-ai-images"
+   export GEMINI_API_SECRET_NAME="gemini-api-key"
+   export GOOGLE_APPLICATION_CREDENTIALS="./service-account.json"
    ```
 
 3. **Run locally:**
-   ```powershell
+   ```bash
    python -m app.main
    ```
 
@@ -167,11 +168,6 @@ Go to [Secret Manager](https://console.cloud.google.com/security/secret-manager)
 2. Name: `gemini-api-key`
 3. Value: Your Gemini API key from [Google AI Studio](https://makersuite.google.com/app/apikey)
 
-**NanoBanana API Key:**
-1. Click **Create Secret**
-2. Name: `nanobanana-api-key`
-3. Value: Your NanoBanana API key
-
 ### 4. Create Service Account
 Go to [IAM & Admin > Service Accounts](https://console.cloud.google.com/iam-admin/serviceaccounts):
 1. Click **Create Service Account**
@@ -182,6 +178,13 @@ Go to [IAM & Admin > Service Accounts](https://console.cloud.google.com/iam-admi
 4. Create and download JSON key
 
 ### 5. Deploy to Cloud Run
+
+**Option A: Quick Deploy (Recommended)**
+```bash
+./deploy.sh anna-ai-a3ddd asia-south1
+```
+
+**Option B: Manual Deploy via Console**
 Go to [Cloud Run](https://console.cloud.google.com/run):
 1. Click **Create Service**
 2. Select **Continuously deploy from a repository**
@@ -196,7 +199,6 @@ Go to [Cloud Run](https://console.cloud.google.com/run):
    - `GCP_PROJECT_ID`: anna-ai-a3ddd
    - `GCS_BUCKET_NAME`: anna-ai-images
    - `GEMINI_API_SECRET_NAME`: gemini-api-key
-   - `NANOBANANA_API_SECRET_NAME`: nanobanana-api-key
 6. Select service account: `image-processor-sa`
 7. Click **Create**
 
@@ -207,9 +209,12 @@ Go to [Cloud Run](https://console.cloud.google.com/run):
 | `GCP_PROJECT_ID` | GCP project ID | Required |
 | `GCS_BUCKET_NAME` | Storage bucket name | Required |
 | `GEMINI_API_SECRET_NAME` | Gemini API key secret name | `gemini-api-key` |
-| `NANOBANANA_API_SECRET_NAME` | NanoBanana API key secret name | `nanobanana-api-key` |
+| `GEMINI_ANALYSIS_MODEL` | Model for image analysis | `gemini-1.5-flash` |
+| `GEMINI_IMAGE_MODEL` | Model for image generation | `gemini-2.0-flash-exp` |
 | `PROCESSING_TIMEOUT_SECONDS` | AI processing timeout | `300` |
 | `MAX_FILE_SIZE_BYTES` | Max upload size | `5242880` (5MB) |
+| `REQUIRE_AUTH` | Require API key authentication | `false` |
+| `ALLOWED_ORIGINS` | CORS allowed origins | `*` |
 | `DEBUG` | Enable debug logging | `false` |
 | `PORT` | Server port | `8080` |
 

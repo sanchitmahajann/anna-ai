@@ -38,12 +38,23 @@ class ImageProcessingConfig:
 
 
 @dataclass(frozen=True)
+class SecurityConfig:
+    """Security and access control settings."""
+    
+    require_auth: bool
+    api_key_secret_name: str
+    allowed_origins: tuple[str, ...]
+    rate_limit_per_minute: int
+
+
+@dataclass(frozen=True)
 class AppConfig:
     """Root application configuration."""
     
     gcp: GCPConfig
     gemini: GeminiConfig
     image_processing: ImageProcessingConfig
+    security: SecurityConfig
     debug: bool
 
 
@@ -71,11 +82,13 @@ def get_config() -> AppConfig:
         bucket_name=_get_env("GCS_BUCKET_NAME"),
     )
     
-    # Single Gemini config for both analysis and image generation (NanoBanana)
+    # Single Gemini config for both analysis and image generation
+    # Note: Gemini 1.5 models are deprecated, using 2.0/2.5 models
+    # Image generation uses gemini-2.5-flash-image (codename: Nano Banana)
     gemini_config = GeminiConfig(
         secret_name=_get_env("GEMINI_API_SECRET_NAME", "gemini-api-key"),
-        analysis_model=_get_env("GEMINI_ANALYSIS_MODEL", "gemini-1.5-flash"),
-        image_model=_get_env("GEMINI_IMAGE_MODEL", "gemini-2.0-flash-exp"),
+        analysis_model=_get_env("GEMINI_ANALYSIS_MODEL", "gemini-2.0-flash"),
+        image_model=_get_env("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image"),
     )
     
     image_config = ImageProcessingConfig(
@@ -84,9 +97,21 @@ def get_config() -> AppConfig:
         processing_timeout_seconds=int(_get_env("PROCESSING_TIMEOUT_SECONDS", "300")),
     )
     
+    # Parse allowed origins from comma-separated env var
+    origins_str = _get_env("ALLOWED_ORIGINS", "*")
+    allowed_origins = tuple(o.strip() for o in origins_str.split(",") if o.strip())
+    
+    security_config = SecurityConfig(
+        require_auth=_get_env("REQUIRE_AUTH", "false").lower() == "true",
+        api_key_secret_name=_get_env("API_KEY_SECRET_NAME", "anna-ai-api-key"),
+        allowed_origins=allowed_origins,
+        rate_limit_per_minute=int(_get_env("RATE_LIMIT_PER_MINUTE", "60")),
+    )
+    
     return AppConfig(
         gcp=gcp_config,
         gemini=gemini_config,
         image_processing=image_config,
+        security=security_config,
         debug=_get_env("DEBUG", "false").lower() == "true",
     )

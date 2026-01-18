@@ -158,8 +158,8 @@ class ImageProcessingCoordinator:
                 validation.detected_mime_type,
             )
             
-            # Step 6: Generate signed URL for output
-            output_url = self._gcs_service.generate_signed_url(output_blob_name)
+            # Step 6: Generate public URL for output (bucket is public-read)
+            output_url = self._gcs_service.get_public_url(output_blob_name)
             
             elapsed_ms = int((time.time() - start_time) * 1000)
             logger.info(

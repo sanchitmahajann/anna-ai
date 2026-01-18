@@ -29,9 +29,6 @@ class NanoBananaProcessor(ImageProcessor):
     This uses the Gemini API to generate professional product photos.
     """
     
-    # Model for image generation
-    IMAGE_MODEL = "gemini-2.0-flash-exp"  # Supports image generation
-    
     def __init__(
         self,
         api_key: Optional[str] = None,
@@ -69,7 +66,8 @@ class NanoBananaProcessor(ImageProcessor):
         if self._model is None:
             api_key = self._get_api_key()
             genai.configure(api_key=api_key)
-            self._model = genai.GenerativeModel(self.IMAGE_MODEL)
+            config = get_config()
+            self._model = genai.GenerativeModel(config.gemini.image_model)
         return self._model
     
     def _load_image(self, image_path: str) -> dict:
@@ -133,9 +131,10 @@ Generate a new image that:
 
 Output only the transformed product image."""
 
+            config = get_config()
             logger.info(
                 "Generating image with Gemini",
-                model=self.IMAGE_MODEL,
+                model=config.gemini.image_model,
                 prompt_length=len(generation_prompt),
             )
             
@@ -147,12 +146,10 @@ Output only the transformed product image."""
                 HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT: HarmBlockThreshold.BLOCK_NONE,
             }
             
-            # Generate image
+            # Generate image - Gemini 2.0 Flash Exp returns images as inline_data
+            # Note: response_mime_type only supports text types, not image/*
             response = model.generate_content(
                 [generation_prompt, image_part],
-                generation_config=genai.GenerationConfig(
-                    response_mime_type="image/jpeg",
-                ),
                 safety_settings=safety_settings,
             )
             
@@ -160,11 +157,34 @@ Output only the transformed product image."""
             if response.candidates and len(response.candidates) > 0:
                 candidate = response.candidates[0]
                 
-                # Check for image in response
+                # Log what parts we received
+                parts_info = []
+                for i, part in enumerate(candidate.content.parts):
+                    part_type = type(part).__name__
+                    has_inline = hasattr(part, 'inline_data') and part.inline_data
+                    has_text = hasattr(part, 'text') and part.text
+                    parts_info.append(f"part{i}: type={part_type}, inline_data={has_inline}, text={has_text}")
+                
+                logger.info("Response parts", parts=parts_info)
+                
+                # Check for image in response - look for inline_data
                 for part in candidate.content.parts:
                     if hasattr(part, 'inline_data') and part.inline_data:
+                        inline_data = part.inline_data
+                        
+                        # Get the raw data - may be bytes or base64 encoded
+                        if hasattr(inline_data, 'data'):
+                            raw_data = inline_data.data
+                            # Check if it's already bytes or needs decoding
+                            if isinstance(raw_data, bytes):
+                                image_bytes = raw_data
+                            else:
+                                image_bytes = base64.b64decode(raw_data)
+                        else:
+                            logger.error("inline_data has no 'data' attribute")
+                            continue
+                        
                         # Save the generated image
-                        image_bytes = base64.b64decode(part.inline_data.data)
                         with open(output_path, "wb") as f:
                             f.write(image_bytes)
                         
@@ -173,6 +193,7 @@ Output only the transformed product image."""
                             "Image generation complete",
                             processing_time_ms=elapsed_ms,
                             output_size=len(image_bytes),
+                            mime_type=getattr(inline_data, 'mime_type', 'unknown'),
                         )
                         
                         return ProcessingResult(
