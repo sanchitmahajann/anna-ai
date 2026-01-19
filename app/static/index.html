@@ -30,35 +30,59 @@
         <div class="workspace">
             <!-- Upload Section -->
             <section class="upload-section">
-                <div class="upload-area" id="uploadArea">
-                    <div class="upload-content">
-                        <div class="upload-icon">
-                            <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M8 32L8 36C8 38.2091 9.79086 40 12 40L36 40C38.2091 40 40 38.2091 40 36L40 32" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
-                                <path d="M24 32L24 8" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
-                                <path d="M16 16L24 8L32 16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-                            </svg>
+                <div class="upload-grid">
+                    <!-- Sketch Card -->
+                    <div class="upload-card" id="card-sketch">
+                        <div class="card-content">
+                            <div class="upload-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M12 20h9"/>
+                                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                                </svg>
+                            </div>
+                            <h3>Design Sketch</h3>
+                            <p>Upload a drawing</p>
+                            <span class="required-badge">Required</span>
                         </div>
-                        <h3>Drop your product image here</h3>
-                        <p>or click to browse</p>
-                        <span class="file-types">JPEG, PNG, WebP • Max 5MB</span>
+                        <img class="card-preview" alt="Sketch Preview">
+                        <button class="btn-clear-mini" title="Remove">×</button>
+                        <input type="file" accept="image/*" hidden name="sketch">
                     </div>
-                    <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" hidden>
-                </div>
 
-                <!-- Preview -->
-                <div class="preview-container" id="previewContainer">
-                    <div class="preview-header">
-                        <span>Original Image</span>
-                        <button class="btn-clear" id="clearBtn">
-                            <svg viewBox="0 0 20 20" fill="currentColor">
-                                <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z"/>
-                            </svg>
-                            Clear
-                        </button>
+                    <!-- Fabric Card -->
+                    <div class="upload-card" id="card-fabric">
+                        <div class="card-content">
+                            <div class="upload-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"/>
+                                    <path d="M8 12h8"/>
+                                    <path d="M12 8v8"/>
+                                </svg>
+                            </div>
+                            <h3>Fabric Swatch</h3>
+                            <p>Upload material pattern</p>
+                            <span class="required-badge">Required</span>
+                        </div>
+                        <img class="card-preview" alt="Fabric Preview">
+                        <button class="btn-clear-mini" title="Remove">×</button>
+                        <input type="file" accept="image/*" hidden name="fabric">
                     </div>
-                    <div class="preview-image-wrapper">
-                        <img id="previewImage" src="" alt="Preview">
+
+                    <!-- User Card -->
+                    <div class="upload-card optional" id="card-user">
+                        <div class="card-content">
+                            <div class="upload-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                                    <circle cx="12" cy="7" r="4"/>
+                                </svg>
+                            </div>
+                            <h3>Virtual Try-On</h3>
+                            <p>Upload person (Optional)</p>
+                        </div>
+                        <img class="card-preview" alt="Person Preview">
+                        <button class="btn-clear-mini" title="Remove">×</button>
+                        <input type="file" accept="image/*" hidden name="user_image">
                     </div>
                 </div>
             </section>

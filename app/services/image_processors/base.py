@@ -30,15 +30,15 @@ class ImageProcessor(ABC):
     @abstractmethod
     def process(
         self,
-        input_image_path: str,
+        inputs: dict[str, str],
         prompt: str,
         output_path: str,
     ) -> ProcessingResult:
         """
-        Process an image using AI image editing.
+        Process images using AI image editing.
         
         Args:
-            input_image_path: Path to the input image file.
+            inputs: Dictionary of input names to file paths (e.g., {'sketch': 'path/to/sketch.jpg'}).
             prompt: Text prompt describing the desired transformation.
             output_path: Path where the output image should be saved.
         

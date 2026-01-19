@@ -5,12 +5,28 @@
 
 class AnnaAI {
     constructor() {
+        this.cards = {
+            sketch: {
+                element: document.getElementById('card-sketch'),
+                input: document.querySelector('#card-sketch input'),
+                preview: document.querySelector('#card-sketch .card-preview'),
+                clearBtn: document.querySelector('#card-sketch .btn-clear-mini')
+            },
+            fabric: {
+                element: document.getElementById('card-fabric'),
+                input: document.querySelector('#card-fabric input'),
+                preview: document.querySelector('#card-fabric .card-preview'),
+                clearBtn: document.querySelector('#card-fabric .btn-clear-mini')
+            },
+            user_image: {
+                element: document.getElementById('card-user'),
+                input: document.querySelector('#card-user input'),
+                preview: document.querySelector('#card-user .card-preview'),
+                clearBtn: document.querySelector('#card-user .btn-clear-mini')
+            }
+        };
+
         this.elements = {
-            uploadArea: document.getElementById('uploadArea'),
-            fileInput: document.getElementById('fileInput'),
-            previewContainer: document.getElementById('previewContainer'),
-            previewImage: document.getElementById('previewImage'),
-            clearBtn: document.getElementById('clearBtn'),
             transformBtn: document.getElementById('transformBtn'),
             resultSection: document.getElementById('resultSection'),
             resultImage: document.getElementById('resultImage'),
@@ -21,9 +37,13 @@ class AnnaAI {
             errorMessage: document.getElementById('errorMessage'),
         };
 
-        this.selectedFile = null;
-        this.resultUrl = null;
+        this.files = {
+            sketch: null,
+            fabric: null,
+            user_image: null
+        };
 
+        this.resultUrl = null;
         this.init();
     }
 
@@ -32,41 +52,46 @@ class AnnaAI {
     }
 
     bindEvents() {
-        // Upload area click
-        this.elements.uploadArea.addEventListener('click', () => {
-            this.elements.fileInput.click();
-        });
+        // Bind events for each card
+        Object.entries(this.cards).forEach(([type, card]) => {
+            // Card click to trigger input
+            card.element.addEventListener('click', (e) => {
+                if (e.target !== card.clearBtn) {
+                    card.input.click();
+                }
+            });
 
-        // File input change
-        this.elements.fileInput.addEventListener('change', (e) => {
-            if (e.target.files.length > 0) {
-                this.handleFileSelect(e.target.files[0]);
-            }
-        });
+            // Input change
+            card.input.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    this.handleFileSelect(type, e.target.files[0]);
+                }
+            });
 
-        // Drag and drop
-        this.elements.uploadArea.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            this.elements.uploadArea.classList.add('drag-over');
-        });
+            // Clear button
+            card.clearBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.clearCard(type);
+                this.updateTransformButton();
+            });
 
-        this.elements.uploadArea.addEventListener('dragleave', () => {
-            this.elements.uploadArea.classList.remove('drag-over');
-        });
+            // Drag and drop
+            card.element.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                card.element.style.borderColor = 'var(--accent-primary)';
+            });
 
-        this.elements.uploadArea.addEventListener('drop', (e) => {
-            e.preventDefault();
-            this.elements.uploadArea.classList.remove('drag-over');
-            
-            if (e.dataTransfer.files.length > 0) {
-                this.handleFileSelect(e.dataTransfer.files[0]);
-            }
-        });
+            card.element.addEventListener('dragleave', () => {
+                card.element.style.borderColor = '';
+            });
 
-        // Clear button
-        this.elements.clearBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            this.clearSelection();
+            card.element.addEventListener('drop', (e) => {
+                e.preventDefault();
+                card.element.style.borderColor = '';
+                if (e.dataTransfer.files.length > 0) {
+                    this.handleFileSelect(type, e.dataTransfer.files[0]);
+                }
+            });
         });
 
         // Transform button
@@ -80,7 +105,7 @@ class AnnaAI {
         });
     }
 
-    handleFileSelect(file) {
+    handleFileSelect(type, file) {
         // Validate file type
         const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
         if (!allowedTypes.includes(file.type)) {
@@ -95,35 +120,38 @@ class AnnaAI {
             return;
         }
 
-        this.selectedFile = file;
+        this.files[type] = file;
+        const card = this.cards[type];
 
         // Show preview
         const reader = new FileReader();
         reader.onload = (e) => {
-            this.elements.previewImage.src = e.target.result;
-            this.elements.previewContainer.classList.add('visible');
-            this.elements.uploadArea.style.display = 'none';
-            this.elements.transformBtn.disabled = false;
+            card.preview.src = e.target.result;
+            card.element.classList.add('has-file');
         };
         reader.readAsDataURL(file);
 
-        // Hide previous result
+        this.updateTransformButton();
+
+        // Hide previous result if we change inputs
         this.elements.resultSection.classList.remove('visible');
-        this.elements.analysisPanel.classList.remove('visible');
     }
 
-    clearSelection() {
-        this.selectedFile = null;
-        this.elements.fileInput.value = '';
-        this.elements.previewContainer.classList.remove('visible');
-        this.elements.uploadArea.style.display = 'block';
-        this.elements.transformBtn.disabled = true;
-        this.elements.resultSection.classList.remove('visible');
-        this.elements.analysisPanel.classList.remove('visible');
+    clearCard(type) {
+        this.files[type] = null;
+        const card = this.cards[type];
+        card.input.value = '';
+        card.preview.src = '';
+        card.element.classList.remove('has-file');
+    }
+
+    updateTransformButton() {
+        const canTransform = this.files.sketch && this.files.fabric;
+        this.elements.transformBtn.disabled = !canTransform;
     }
 
     async processImage() {
-        if (!this.selectedFile) return;
+        if (!this.files.sketch || !this.files.fabric) return;
 
         // Show loading state
         this.elements.transformBtn.classList.add('loading');
@@ -131,7 +159,13 @@ class AnnaAI {
 
         try {
             const formData = new FormData();
-            formData.append('image', this.selectedFile);
+            formData.append('sketch', this.files.sketch);
+            formData.append('fabric', this.files.fabric);
+
+            if (this.files.user_image) {
+                formData.append('user_image', this.files.user_image);
+            }
+
             formData.append('include_analysis', 'true');
 
             const response = await fetch('/process-image', {
@@ -159,7 +193,7 @@ class AnnaAI {
             this.showError(error.message);
         } finally {
             this.elements.transformBtn.classList.remove('loading');
-            this.elements.transformBtn.disabled = false;
+            this.updateTransformButton();
         }
     }
 
@@ -168,7 +202,6 @@ class AnnaAI {
 
         const items = [
             { label: 'Subject', value: analysis.subject },
-            { label: 'Category', value: analysis.category },
             { label: 'Style', value: analysis.style },
             { label: 'Backdrop', value: analysis.backdrop },
             { label: 'Lighting', value: analysis.lighting },
@@ -195,7 +228,7 @@ class AnnaAI {
         try {
             const response = await fetch(this.resultUrl);
             const blob = await response.blob();
-            
+
             // Create download link
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');

@@ -94,15 +94,15 @@ class NanoBananaProcessor(ImageProcessor):
     
     def process(
         self,
-        input_image_path: str,
+        inputs: dict[str, str],
         prompt: str,
         output_path: str,
     ) -> ProcessingResult:
         """
-        Process image using Gemini's image generation.
+        Process images using Gemini's image generation.
         
         Args:
-            input_image_path: Path to input image.
+            inputs: Dictionary of input names to paths (e.g., {'sketch': ..., 'fabric': ...}).
             prompt: Transformation prompt (from Gemini analysis).
             output_path: Path for output image.
         
@@ -114,28 +114,44 @@ class NanoBananaProcessor(ImageProcessor):
         try:
             model = self._get_model()
             
-            # Load input image
-            image_data = self._load_image(input_image_path)
-            image_part = {"inline_data": image_data}
+            # Prepare content parts
+            content_parts = []
             
-            # Create generation prompt
-            generation_prompt = f"""Transform this product image into a professional e-commerce photograph.
-
+            # Add prompt first
+            generation_prompt = f"""Generate a photorealistic professional fashion image based on the provided inputs.
+            
+CONTEXT & INSTRUCTIONS:
 {prompt}
 
-Generate a new image that:
-1. Shows the same product from a similar angle
-2. Has the specified background and lighting
-3. Looks like a professional studio photograph
-4. Is suitable for an online store listing
+INPUTS PROVIDED:
+- A sketch of the design
+- A fabric swatch to be used
+- (Optional) A person to wear the design
 
-Output only the transformed product image."""
+TASK:
+1. Create a photorealistic gown matching the sketch's design exactly.
+2. Render the gown using the texture, pattern, and material properties of the provided fabric swatch.
+3. If a person's image is provided, dress that specific person in the generated gown. maintain their pose and features.
+4. If no person is provided, generate a professional model suitable for the outfit.
+5. The final image must be a high-quality, professional studio photograph.
+
+Output only the final generated image."""
+            
+            content_parts.append(generation_prompt)
+            
+            # Add all input images
+            for name, path in inputs.items():
+                if path:
+                    image_data = self._load_image(path)
+                    content_parts.append({"inline_data": image_data})
+                    logger.debug(f"Added input image: {name}", path=path)
 
             config = get_config()
             logger.info(
                 "Generating image with Gemini",
                 model=config.gemini.image_model,
                 prompt_length=len(generation_prompt),
+                input_count=len(inputs),
             )
             
             # Configure safety settings to allow product images
@@ -149,7 +165,7 @@ Output only the transformed product image."""
             # Generate image - Gemini 2.0 Flash Exp returns images as inline_data
             # Note: response_mime_type only supports text types, not image/*
             response = model.generate_content(
-                [generation_prompt, image_part],
+                content_parts,
                 safety_settings=safety_settings,
             )
             

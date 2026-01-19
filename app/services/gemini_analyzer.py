@@ -42,21 +42,23 @@ class GeminiAnalyzer:
     image generation models.
     """
     
-    ANALYSIS_PROMPT = """Analyze this product image and provide detailed context for creating a high-quality lifestyle marketing photograph.
+    ANALYSIS_PROMPT = """Analyze these input images (a sketch and a fabric swatch) and provide detailed context for creating a high-quality fashion photograph.
+    
+    1. Analyze the SKETCH to understand the garment design, cut, silhouette, and details.
+    2. Analyze the FABRIC SWATCH to understand the material's texture, weight, drape, pattern, and color.
+    3. detailed context for a "lifestyle" photo where this specific garment is worn by a model.
     
     Respond in JSON format with these exact fields:
     {
-        "subject": "Detailed description of the product visually (e.g., 'emerald green silk saree with intricate gold zari border')",
-        "category": "Product category",
-        "style_recommendation": "Aesthetic style (e.g., 'elegant traditional', 'modern chic', 'rustic')",
-        "suggested_model": "Description of a suitable model to wear/use the product (e.g., 'Indian woman in her 20s with traditional jewelry', 'professional business man in suit')",
-        "suggested_setting": "A specific, realistic environment (e.g., 'a sunlit heritage courtyard with sandstone pillars', 'modern office boardroom with glass walls')",
-        "lighting_suggestion": "Lighting mood (e.g., 'golden hour natural light', 'dramatic cinematic lighting')",
-        "color_palette": "Complementary colors",
-        "additional_context": "Any specific details to ensure cultural or market relevance"
-    }
-    
-    Focus on creating a "lifestyle" context where the product is being used or worn by a model."""
+        "subject": "Detailed description of the garment design combined with the fabric properties (e.g., 'A floor-length A-line gown made of emerald green silk satin with a high slit')",
+        "category": "Apparel category",
+        "style_recommendation": "Aesthetic style (e.g., 'elegant evening wear', 'bohemian chic')",
+        "suggested_model": "Description of a suitable model to wear this specific design",
+        "suggested_setting": "A specific, realistic environment that complements the outfit",
+        "lighting_suggestion": "Lighting mood",
+        "color_palette": "Complementary colors based on the fabric",
+        "additional_context": "Any specific details about how the fabric should drape or behave"
+    }"""
 
     def __init__(self, api_key: Optional[str] = None):
         """
@@ -112,28 +114,32 @@ class GeminiAnalyzer:
             "data": base64.b64encode(image_data).decode("utf-8"),
         }
     
-    def analyze(self, image_path: str) -> ImageAnalysis:
+    def analyze(self, inputs: dict[str, str]) -> ImageAnalysis:
         """
-        Analyze a product image and extract context.
+        Analyze input images (sketch + fabric) and extract context.
         
         Args:
-            image_path: Path to the image file.
+            inputs: Dictionary of input paths (e.g. {'sketch': ..., 'fabric': ...}).
         
         Returns:
             ImageAnalysis with extracted context and generated prompt.
         """
-        logger.info("Analyzing image with Gemini", image_path=image_path)
+        logger.info("Analyzing images with Gemini", input_keys=list(inputs.keys()))
         
         model = self._get_model()
-        image_data = self._load_image(image_path)
         
-        # Create image part for Gemini
-        image_part = {
-            "inline_data": image_data
-        }
+        # Prepare content parts
+        content = [self.ANALYSIS_PROMPT]
+        
+        # Add all input images
+        for name, path in inputs.items():
+            if path:
+                image_data = self._load_image(path)
+                content.append(f"Image ({name}):")
+                content.append({"inline_data": image_data})
         
         # Generate analysis
-        response = model.generate_content([self.ANALYSIS_PROMPT, image_part])
+        response = model.generate_content(content)
         
         # Parse JSON response
         response_text = response.text.strip()
