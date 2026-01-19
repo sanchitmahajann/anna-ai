@@ -124,16 +124,17 @@ CONTEXT & INSTRUCTIONS:
 {prompt}
 
 INPUTS PROVIDED:
-- A sketch of the design
-- A fabric swatch to be used
-- (Optional) A person to wear the design
+- A sketch of the design (Input 'sketch')
+- A fabric swatch to be used (Input 'fabric')
+- (Optional) A person to wear the design (Input 'user_image')
 
 TASK:
-1. Create a photorealistic gown matching the sketch's design exactly.
-2. Render the gown using the texture, pattern, and material properties of the provided fabric swatch.
-3. If a person's image is provided, dress that specific person in the generated gown. maintain their pose and features.
-4. If no person is provided, generate a professional model suitable for the outfit.
-5. The final image must be a high-quality, professional studio photograph.
+1. **DRESS DESIGN**: Create a photorealistic gown matching the sketch's design exactly (cut, silhouette, details).
+2. **FABRIC**: Render the gown using the texture, pattern, and material properties of the provided fabric swatch. **MAXIMUM DETAIL**: The fabric pattern in the final image MUST visually match the input swatch exactly in scale, motif, and intricacy.
+3. **FIGURE & FACE**: 
+    - **IF 'user_image' IS PROVIDED**: You MUST dress that specific person in the generated gown. Replicate their exact body figure, pose, and facial features. **Do NOT use the figure from the sketch.** The sketch is for the DRESS DESIGN only. The 'user_image' is the absolute reference for the PERSON's body and face. **Enhance facial details** for a high-quality likeness.
+    - **IF NO 'user_image'**: Generate a professional model suitable for the outfit.
+4. **QUALITY**: The final image must be a high-quality, professional studio photograph, 8k resolution.
 
 Output only the final generated image."""
             

@@ -45,19 +45,19 @@ class GeminiAnalyzer:
     ANALYSIS_PROMPT = """Analyze these input images (a sketch and a fabric swatch) and provide detailed context for creating a high-quality fashion photograph.
     
     1. Analyze the SKETCH to understand the garment design, cut, silhouette, and details.
-    2. Analyze the FABRIC SWATCH to understand the material's texture, weight, drape, pattern, and color.
+    2. Analyze the FABRIC SWATCH to understand the material's texture, weight, drape, pattern, and color. PAY SPECIAL ATTENTION to the fabric pattern, motif size, and intricacy.
     3. detailed context for a "lifestyle" photo where this specific garment is worn by a model.
     
     Respond in JSON format with these exact fields:
     {
-        "subject": "Detailed description of the garment design combined with the fabric properties (e.g., 'A floor-length A-line gown made of emerald green silk satin with a high slit')",
+        "subject": "Detailed description of the garment design combined with the fabric properties found in the swatch (e.g., 'A floor-length A-line gown made of emerald green silk satin with a high slit'). Describe the fabric pattern in detail.",
         "category": "Apparel category",
         "style_recommendation": "Aesthetic style (e.g., 'elegant evening wear', 'bohemian chic')",
         "suggested_model": "Description of a suitable model to wear this specific design",
         "suggested_setting": "A specific, realistic environment that complements the outfit",
         "lighting_suggestion": "Lighting mood",
         "color_palette": "Complementary colors based on the fabric",
-        "additional_context": "Any specific details about how the fabric should drape or behave"
+        "additional_context": "Any specific details about how the fabric should drape or behave, and emphasizing the importance of preserving the fabric's specific pattern."
     }"""
 
     def __init__(self, api_key: Optional[str] = None):
