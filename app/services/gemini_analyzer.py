@@ -59,6 +59,46 @@ class GeminiAnalyzer:
         "color_palette": "Complementary colors based on the fabric",
         "additional_context": "Any specific details about how the fabric should drape or behave, and emphasizing the importance of preserving the fabric's specific pattern."
     }"""
+    
+    ANALYSIS_PROMPT_PRODUCT = """Analyze this product image and provide detailed context for creating a high-quality lifestyle marketing photograph.
+    
+    Respond in JSON format with these exact fields:
+    {
+        "subject": "Detailed description of the product visually",
+        "category": "Product category",
+        "style_recommendation": "Aesthetic style (e.g., 'elegant', 'modern', 'rustic')",
+        "suggested_model": "Description of a suitable model to place the product with/on",
+        "suggested_setting": "A specific, realistic environment",
+        "lighting_suggestion": "Lighting mood",
+        "color_palette": "Complementary colors",
+        "additional_context": "Any specific details to ensure high quality"
+    }"""
+
+    ANALYSIS_PROMPT_SAREE = """You are analyzing 3 fabric swatches to create a complete traditional Indian saree ensemble for a marketing photo.
+
+    The THREE fabric images provided are:
+    1. PALLU FABRIC - The decorative end piece of the saree with the most elaborate/ornate design. This drapes over the shoulder.
+    2. BODY FABRIC - The main drape fabric that forms the pleats and wraps around the body. Usually has complementary but simpler patterns.
+    3. BLOUSE FABRIC - The fabric for the fitted top/blouse. Should coordinate with the saree.
+
+    Analyze each fabric's:
+    - Color, pattern, and motif details
+    - Texture and material type (silk, cotton, georgette, etc.)
+    - Traditional style (Banarasi, Kanjivaram, Chanderi, etc.)
+    
+    Visualize how these fabrics would come together as a complete saree ensemble worn by an Indian model.
+
+    Respond in JSON format with these exact fields:
+    {
+        "subject": "Complete description of the saree ensemble: describe the pallu design, body pattern, and blouse style as one cohesive outfit",
+        "category": "Saree type (e.g., 'Banarasi Silk Saree', 'Kanjivaram Pattu')",
+        "style_recommendation": "Aesthetic style (e.g., 'traditional bridal', 'festive ethnic', 'elegant party wear')",
+        "suggested_model": "Description of a suitable Indian model to showcase this saree",
+        "suggested_setting": "A specific setting that complements the saree style (e.g., 'ornate palace interior', 'traditional wedding mandap')",
+        "lighting_suggestion": "Lighting mood to enhance fabric sheen",
+        "color_palette": "Color harmony across all three fabrics",
+        "additional_context": "Key details about how the pallu should drape, how the pleats should fall, and ensuring all three fabric patterns are visible and harmonious in the final image"
+    }"""
 
     def __init__(self, api_key: Optional[str] = None):
         """
@@ -178,6 +218,149 @@ class GeminiAnalyzer:
         )
         
         return analysis
+
+    def analyze_product(self, image_path: str) -> ImageAnalysis:
+        """
+        Analyze a single product image (V1 flow).
+        
+        Args:
+            image_path: Path to the product image.
+            
+        Returns:
+            ImageAnalysis result.
+        """
+        logger.info("Analyzing product image", path=image_path)
+        
+        model = self._get_model()
+        image_data = self._load_image(image_path)
+        
+        content = [
+            self.ANALYSIS_PROMPT_PRODUCT,
+            {"inline_data": image_data}
+        ]
+        
+        try:
+            response = model.generate_content(content)
+            
+            # Parse response
+            response_text = response.text.strip()
+            if response_text.startswith("```"):
+                lines = response_text.split("\n")
+                response_text = "\n".join(lines[1:-1])
+                
+            try:
+                analysis_data = json.loads(response_text)
+            except json.JSONDecodeError:
+                analysis_data = self._default_analysis()
+                
+            generated_prompt = self._build_generation_prompt(analysis_data)
+            
+            return ImageAnalysis(
+                subject=analysis_data.get("subject", "product"),
+                category=analysis_data.get("category", "general"),
+                style_recommendation=analysis_data.get("style_recommendation", "professional"),
+                backdrop_type=analysis_data.get("suggested_setting", "clean background"),
+                lighting_suggestion=analysis_data.get("lighting_suggestion", "studio lighting"),
+                color_palette=analysis_data.get("color_palette", "neutral"),
+                additional_context=analysis_data.get("additional_context", ""),
+                generated_prompt=generated_prompt,
+            )
+            
+        except Exception as e:
+            logger.error("Product analysis failed", error=str(e))
+            raise
+    
+    def analyze_saree(self, inputs: dict[str, str]) -> ImageAnalysis:
+        """
+        Analyze 3 fabric swatches for saree composition.
+        
+        Args:
+            inputs: Dictionary with 'pallu', 'body_fabric', 'blouse' paths.
+            
+        Returns:
+            ImageAnalysis result with saree-specific prompt.
+        """
+        logger.info("Analyzing saree fabrics with Gemini", input_keys=list(inputs.keys()))
+        
+        model = self._get_model()
+        
+        # Prepare content with saree-specific prompt
+        content = [self.ANALYSIS_PROMPT_SAREE]
+        
+        # Add fabric images in specific order for clarity
+        fabric_order = ['pallu', 'body_fabric', 'blouse']
+        for name in fabric_order:
+            if name in inputs and inputs[name]:
+                image_data = self._load_image(inputs[name])
+                content.append(f"Image ({name.replace('_', ' ').title()}):")
+                content.append({"inline_data": image_data})
+        
+        try:
+            response = model.generate_content(content)
+            
+            # Parse response
+            response_text = response.text.strip()
+            if response_text.startswith("```"):
+                lines = response_text.split("\n")
+                response_text = "\n".join(lines[1:-1])
+                
+            try:
+                analysis_data = json.loads(response_text)
+            except json.JSONDecodeError:
+                analysis_data = self._default_analysis()
+                
+            generated_prompt = self._build_saree_prompt(analysis_data)
+            
+            return ImageAnalysis(
+                subject=analysis_data.get("subject", "Traditional saree ensemble"),
+                category=analysis_data.get("category", "Saree"),
+                style_recommendation=analysis_data.get("style_recommendation", "elegant ethnic"),
+                backdrop_type=analysis_data.get("suggested_setting", "elegant indoor setting"),
+                lighting_suggestion=analysis_data.get("lighting_suggestion", "soft golden lighting"),
+                color_palette=analysis_data.get("color_palette", "rich traditional colors"),
+                additional_context=analysis_data.get("additional_context", ""),
+                generated_prompt=generated_prompt,
+            )
+            
+        except Exception as e:
+            logger.error("Saree analysis failed", error=str(e))
+            raise
+    
+    def _build_saree_prompt(self, analysis: dict) -> str:
+        """Build optimized prompt for saree image generation."""
+        subject = analysis.get("subject", "Traditional Indian saree ensemble")
+        model = analysis.get("suggested_model", "an elegant Indian woman")
+        setting = analysis.get("suggested_setting", "a sophisticated indoor setting")
+        lighting = analysis.get("lighting_suggestion", "warm golden lighting")
+        style = analysis.get("style_recommendation", "traditional elegant")
+        context = analysis.get("additional_context", "")
+        color_palette = analysis.get("color_palette", "rich traditional colors")
+        
+        prompt = f"""Create a professional fashion marketing photograph of a saree.
+        
+        THE SAREE: {subject}
+        
+        STYLING:
+        Worn by {model}, elegantly draped in traditional Indian style.
+        The pallu (decorative end) should be visible draped over the shoulder.
+        The pleats should fall gracefully.
+        The blouse should complement the saree perfectly.
+        
+        SETTING: {setting}
+        
+        LIGHTING: {lighting} to enhance the fabric's sheen and intricate patterns.
+        
+        COLOR HARMONY: {color_palette}
+        
+        STYLE: {style} aesthetic. {context}
+        
+        TECHNICAL:
+        Photorealistic, 8k resolution, highly detailed fashion photography.
+        Full-length shot showing the complete saree draping.
+        Shot on 85mm lens, f/2.8 aperture, professional studio quality.
+        No text, no watermarks, no distortions."""
+        
+        return prompt
     
     def _build_generation_prompt(self, analysis: dict) -> str:
         """Build optimized prompt for image generation."""

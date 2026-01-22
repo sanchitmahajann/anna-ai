@@ -4,40 +4,42 @@
     --bg-secondary: #12121a;
     --bg-tertiary: #1a1a24;
     --bg-card: #16161f;
-    
+
     --text-primary: #f4f4f6;
     --text-secondary: #a0a0b0;
     --text-muted: #606070;
-    
+
     --accent-primary: #7c5cff;
     --accent-secondary: #5c9cff;
     --accent-gradient: linear-gradient(135deg, #7c5cff 0%, #5c9cff 100%);
-    
+
     --gemini-color: #4285f4;
     --nano-color: #ff6b35;
-    
+
     --border-color: rgba(255, 255, 255, 0.08);
     --border-hover: rgba(255, 255, 255, 0.15);
-    
+
     --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
     --shadow-md: 0 8px 32px rgba(0, 0, 0, 0.4);
     --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.5);
-    
+
     --radius-sm: 8px;
     --radius-md: 12px;
     --radius-lg: 20px;
     --radius-xl: 28px;
-    
+
     --font-primary: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
-    
+
     --transition-fast: 150ms ease;
     --transition-normal: 250ms ease;
     --transition-slow: 400ms ease;
 }
 
 /* Reset & Base */
-*, *::before, *::after {
+*,
+*::before,
+*::after {
     box-sizing: border-box;
     margin: 0;
     padding: 0;
@@ -62,7 +64,7 @@ body {
 .background-pattern {
     position: fixed;
     inset: 0;
-    background: 
+    background:
         radial-gradient(ellipse 80% 50% at 50% -20%, rgba(124, 92, 255, 0.15), transparent),
         radial-gradient(ellipse 60% 40% at 80% 100%, rgba(92, 156, 255, 0.1), transparent);
     pointer-events: none;
@@ -130,18 +132,90 @@ body {
         grid-template-columns: 1fr 1fr;
         grid-template-rows: auto auto;
     }
-    
+
     .upload-section {
         grid-row: 1 / 2;
     }
-    
+
     .action-section {
         grid-column: 1 / -1;
         grid-row: 2 / 3;
     }
-    
+
     .result-section {
         grid-row: 1 / 2;
+    }
+}
+
+/* Mode Switcher */
+.mode-switcher {
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    padding: 0.5rem;
+    background: var(--bg-card);
+    border-radius: var(--radius-xl);
+    border: 1px solid var(--border-color);
+    width: fit-content;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.mode-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.5rem;
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-lg);
+    color: var(--text-secondary);
+    font-size: 0.95rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--transition-normal);
+}
+
+.mode-btn:hover {
+    color: var(--text-primary);
+    background: var(--bg-tertiary);
+}
+
+.mode-btn.active {
+    background: var(--accent-gradient);
+    color: white;
+    box-shadow: 0 4px 15px rgba(124, 92, 255, 0.25);
+}
+
+.mode-btn svg {
+    width: 20px;
+    height: 20px;
+}
+
+/* Desktop Tab Improvements */
+@media (min-width: 768px) {
+    .mode-switcher {
+        gap: 0.5rem;
+        padding: 0.75rem;
+    }
+
+    .mode-btn {
+        padding: 1rem 1.75rem;
+        font-size: 1rem;
+        white-space: nowrap;
+    }
+
+    .mode-btn svg {
+        width: 22px;
+        height: 22px;
+    }
+}
+
+@media (min-width: 1024px) {
+    .mode-btn {
+        padding: 1rem 2.5rem;
+        font-size: 1.05rem;
     }
 }
 
@@ -150,6 +224,25 @@ body {
     display: flex;
     flex-direction: column;
     gap: 1.5rem;
+}
+
+.view-container {
+    display: none;
+    animation: fadeIn 0.4s ease-out;
+}
+
+.view-container.active {
+    display: block;
+}
+
+.upload-grid.single-col {
+    display: flex;
+    justify-content: center;
+}
+
+.upload-grid.single-col .upload-card {
+    width: 100%;
+    max-width: 400px;
 }
 
 .upload-grid {
@@ -615,8 +708,13 @@ body {
 
 /* Animations */
 @keyframes fadeIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
 }
 
 @keyframes fadeInUp {
@@ -624,6 +722,7 @@ body {
         opacity: 0;
         transform: translateY(20px);
     }
+
     to {
         opacity: 1;
         transform: translateY(0);
@@ -635,6 +734,7 @@ body {
         opacity: 0;
         transform: translateY(-20px);
     }
+
     to {
         opacity: 1;
         transform: translateY(0);
@@ -642,7 +742,9 @@ body {
 }
 
 @keyframes spin {
-    to { transform: rotate(360deg); }
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 /* Responsive */
@@ -650,29 +752,29 @@ body {
     .container {
         padding: 1rem;
     }
-    
+
     .header {
         margin-bottom: 2rem;
     }
-    
+
     .logo-icon {
         width: 40px;
         height: 40px;
     }
-    
+
     .logo-text {
         font-size: 1.5rem;
     }
-    
+
     .upload-area {
         padding: 2rem 1.5rem;
     }
-    
+
     .pipeline-info {
         flex-direction: column;
         gap: 0.75rem;
     }
-    
+
     .pipeline-arrow {
         transform: rotate(90deg);
     }

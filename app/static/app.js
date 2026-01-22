@@ -23,8 +23,34 @@ class AnnaAI {
                 input: document.querySelector('#card-user input'),
                 preview: document.querySelector('#card-user .card-preview'),
                 clearBtn: document.querySelector('#card-user .btn-clear-mini')
+            },
+            product: {
+                element: document.getElementById('card-product'),
+                input: document.querySelector('#card-product input'),
+                preview: document.querySelector('#card-product .card-preview'),
+                clearBtn: document.querySelector('#card-product .btn-clear-mini')
+            },
+            pallu: {
+                element: document.getElementById('card-pallu'),
+                input: document.querySelector('#card-pallu input'),
+                preview: document.querySelector('#card-pallu .card-preview'),
+                clearBtn: document.querySelector('#card-pallu .btn-clear-mini')
+            },
+            body_fabric: {
+                element: document.getElementById('card-body-fabric'),
+                input: document.querySelector('#card-body-fabric input'),
+                preview: document.querySelector('#card-body-fabric .card-preview'),
+                clearBtn: document.querySelector('#card-body-fabric .btn-clear-mini')
+            },
+            blouse: {
+                element: document.getElementById('card-blouse'),
+                input: document.querySelector('#card-blouse input'),
+                preview: document.querySelector('#card-blouse .card-preview'),
+                clearBtn: document.querySelector('#card-blouse .btn-clear-mini')
             }
         };
+
+        this.currentMode = 'design'; // 'design' or 'product'
 
         this.elements = {
             transformBtn: document.getElementById('transformBtn'),
@@ -35,12 +61,22 @@ class AnnaAI {
             analysisGrid: document.getElementById('analysisGrid'),
             errorToast: document.getElementById('errorToast'),
             errorMessage: document.getElementById('errorMessage'),
+            modeBtns: document.querySelectorAll('.mode-btn'),
+            views: {
+                design: document.getElementById('design-view'),
+                product: document.getElementById('product-view'),
+                saree: document.getElementById('saree-view')
+            }
         };
 
         this.files = {
             sketch: null,
             fabric: null,
-            user_image: null
+            user_image: null,
+            product: null,
+            pallu: null,
+            body_fabric: null,
+            blouse: null
         };
 
         this.resultUrl = null;
@@ -52,8 +88,18 @@ class AnnaAI {
     }
 
     bindEvents() {
+        // Mode switching
+        this.elements.modeBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const mode = btn.dataset.mode;
+                this.switchMode(mode);
+            });
+        });
+
         // Bind events for each card
         Object.entries(this.cards).forEach(([type, card]) => {
+            if (!card.element) return; // Guard against missing elements
+
             // Card click to trigger input
             card.element.addEventListener('click', (e) => {
                 if (e.target !== card.clearBtn) {
@@ -145,30 +191,74 @@ class AnnaAI {
         card.element.classList.remove('has-file');
     }
 
+    switchMode(mode) {
+        this.currentMode = mode;
+
+        // Update tabs
+        this.elements.modeBtns.forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.mode === mode);
+        });
+
+        // Update views
+        Object.entries(this.elements.views).forEach(([viewMode, el]) => {
+            el.classList.toggle('active', viewMode === mode);
+        });
+
+        this.updateTransformButton();
+
+        // Hide previous results
+        this.elements.resultSection.classList.remove('visible');
+    }
+
     updateTransformButton() {
-        const canTransform = this.files.sketch && this.files.fabric;
+        let canTransform = false;
+
+        if (this.currentMode === 'design') {
+            canTransform = this.files.sketch && this.files.fabric;
+        } else if (this.currentMode === 'saree') {
+            canTransform = this.files.pallu && this.files.body_fabric && this.files.blouse;
+        } else {
+            canTransform = this.files.product;
+        }
+
         this.elements.transformBtn.disabled = !canTransform;
     }
 
     async processImage() {
-        if (!this.files.sketch || !this.files.fabric) return;
-
         // Show loading state
         this.elements.transformBtn.classList.add('loading');
         this.elements.transformBtn.disabled = true;
 
         try {
             const formData = new FormData();
-            formData.append('sketch', this.files.sketch);
-            formData.append('fabric', this.files.fabric);
+            let endpoint = '';
 
-            if (this.files.user_image) {
-                formData.append('user_image', this.files.user_image);
+            if (this.currentMode === 'design') {
+                if (!this.files.sketch || !this.files.fabric) return;
+
+                endpoint = '/process-design';
+                formData.append('sketch', this.files.sketch);
+                formData.append('fabric', this.files.fabric);
+                if (this.files.user_image) {
+                    formData.append('user_image', this.files.user_image);
+                }
+            } else if (this.currentMode === 'saree') {
+                if (!this.files.pallu || !this.files.body_fabric || !this.files.blouse) return;
+
+                endpoint = '/process-saree';
+                formData.append('pallu', this.files.pallu);
+                formData.append('body_fabric', this.files.body_fabric);
+                formData.append('blouse', this.files.blouse);
+            } else {
+                if (!this.files.product) return;
+
+                endpoint = '/process-product';
+                formData.append('image', this.files.product);
             }
 
             formData.append('include_analysis', 'true');
 
-            const response = await fetch('/process-image', {
+            const response = await fetch(endpoint, {
                 method: 'POST',
                 body: formData,
             });

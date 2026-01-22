@@ -59,6 +59,7 @@ class ImageProcessingCoordinator:
         self,
         request_id: str,
         files: dict[str, tuple[bytes, str, str]], # name -> (content, filename, content_type)
+        mode: str = "design", # "design" or "product"
         include_analysis: bool = False,
     ) -> tuple[str, Optional[dict]]:
         """
@@ -109,12 +110,26 @@ class ImageProcessingCoordinator:
                     validation.detected_mime_type,
                 )
 
-            if "sketch" not in input_paths or "fabric" not in input_paths:
-                raise HTTPException(status_code=400, detail="Both sketch and fabric images are required")
+            # Validate required files based on mode
+            if mode == "design":
+                if "sketch" not in input_paths or "fabric" not in input_paths:
+                    raise HTTPException(status_code=400, detail="Both sketch and fabric images are required")
+            elif mode == "saree":
+                if "pallu" not in input_paths or "body_fabric" not in input_paths or "blouse" not in input_paths:
+                    raise HTTPException(status_code=400, detail="All three fabric images (pallu, body, blouse) are required")
+            elif mode == "product":
+                if "product" not in input_paths:
+                    raise HTTPException(status_code=400, detail="Product image is required")
+
+            # Step 2: Analyze with Gemini
+            logger.info(f"Starting Gemini analysis (mode={mode})")
             
-            # Step 2: Analyze with Gemini (Sketch + Fabric)
-            logger.info("Starting Gemini analysis")
-            analysis = self._gemini.analyze(input_paths)
+            if mode == "product":
+                analysis = self._gemini.analyze_product(input_paths["product"])
+            elif mode == "saree":
+                analysis = self._gemini.analyze_saree(input_paths)
+            else:
+                analysis = self._gemini.analyze(input_paths)
             
             logger.info(
                 "Gemini analysis complete",
@@ -207,33 +222,32 @@ def get_coordinator() -> ImageProcessingCoordinator:
 
 
 @router.post(
-    "/process-image",
+    "/process-design",
     response_model=ProcessImageResponse,
     responses={
         400: {"model": ErrorResponse, "description": "Invalid request"},
         500: {"model": ErrorResponse, "description": "Processing error"},
     },
-    summary="Process product design",
-    description="Generate a realistic fashion image from a sketch and fabric swatch, with optional virtual try-on.",
+    summary="Process fashion design",
+    description="Generate a realistic fashion image from a sketch and fabric swatch.",
 )
-async def process_image(
+async def process_design(
     sketch: UploadFile = File(..., description="Sketch of the design"),
     fabric: UploadFile = File(..., description="Fabric swatch image"),
     user_image: Optional[UploadFile] = File(None, description="Optional photo of user for virtual try-on"),
     include_analysis: bool = Form(False, description="Include Gemini analysis in response"),
 ) -> ProcessImageResponse:
     """
-    Process sketch and fabric to generate a realistic fashion image.
+    Process sketch and fabric to generate a realistic fashion image (V2).
     """
     request_id = str(uuid.uuid4())
     set_request_context(request_id)
     
     try:
         logger.info(
-            "Received processing request",
+            "Received design processing request",
             sketch_name=sketch.filename,
             fabric_name=fabric.filename,
-            has_user_image=bool(user_image),
         )
         
         # Read file contents
@@ -249,6 +263,7 @@ async def process_image(
         output_url, analysis = await coordinator.process(
             request_id=request_id,
             files=files,
+            mode="design",
             include_analysis=include_analysis,
         )
         
@@ -257,7 +272,113 @@ async def process_image(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error("Unexpected error in process_image", error=str(e))
+        logger.error("Unexpected error in process_design", error=str(e))
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        clear_request_context()
+
+
+@router.post(
+    "/process-product",
+    response_model=ProcessImageResponse,
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid request"},
+        500: {"model": ErrorResponse, "description": "Processing error"},
+    },
+    summary="Process product image",
+    description="Transform a product photo into a professional marketing image.",
+)
+async def process_product(
+    image: UploadFile = File(..., description="Product image to process"),
+    include_analysis: bool = Form(False, description="Include Gemini analysis in response"),
+) -> ProcessImageResponse:
+    """
+    Process single product image (V1).
+    """
+    request_id = str(uuid.uuid4())
+    set_request_context(request_id)
+    
+    try:
+        logger.info(
+            "Received product processing request",
+            filename=image.filename,
+        )
+        
+        # Read file contents
+        files = {
+            "product": (await image.read(), image.filename, image.content_type),
+        }
+        
+        coordinator = get_coordinator()
+        output_url, analysis = await coordinator.process(
+            request_id=request_id,
+            files=files,
+            mode="product",
+            include_analysis=include_analysis,
+        )
+        
+        return ProcessImageResponse(image_url=output_url, analysis=analysis)
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Unexpected error in process_product", error=str(e))
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        clear_request_context()
+
+
+@router.post(
+    "/process-saree",
+    response_model=ProcessImageResponse,
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid request"},
+        500: {"model": ErrorResponse, "description": "Processing error"},
+    },
+    summary="Process saree composition",
+    description="Generate a marketable saree image from 3 fabric swatches (pallu, body, blouse).",
+)
+async def process_saree(
+    pallu: UploadFile = File(..., description="Pallu fabric swatch (decorative end piece)"),
+    body_fabric: UploadFile = File(..., description="Body fabric swatch (main drape)"),
+    blouse: UploadFile = File(..., description="Blouse fabric swatch"),
+    include_analysis: bool = Form(False, description="Include Gemini analysis in response"),
+) -> ProcessImageResponse:
+    """
+    Process 3 fabric swatches to generate a saree marketing image.
+    """
+    request_id = str(uuid.uuid4())
+    set_request_context(request_id)
+    
+    try:
+        logger.info(
+            "Received saree processing request",
+            pallu_name=pallu.filename,
+            body_name=body_fabric.filename,
+            blouse_name=blouse.filename,
+        )
+        
+        # Read file contents
+        files = {
+            "pallu": (await pallu.read(), pallu.filename, pallu.content_type),
+            "body_fabric": (await body_fabric.read(), body_fabric.filename, body_fabric.content_type),
+            "blouse": (await blouse.read(), blouse.filename, blouse.content_type),
+        }
+        
+        coordinator = get_coordinator()
+        output_url, analysis = await coordinator.process(
+            request_id=request_id,
+            files=files,
+            mode="saree",
+            include_analysis=include_analysis,
+        )
+        
+        return ProcessImageResponse(image_url=output_url, analysis=analysis)
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Unexpected error in process_saree", error=str(e))
         raise HTTPException(status_code=500, detail=str(e))
     finally:
         clear_request_context()

@@ -41,8 +41,10 @@ gcloud config set project "$PROJECT_ID"
 # Ensure Artifact Registry repository exists
 echo -e "${YELLOW}Ensuring Artifact Registry repository exists...${NC}"
 gcloud artifacts repositories describe "$REPO_NAME" \
+    --project "$PROJECT_ID" \
     --location="$REGION" 2>/dev/null || \
 gcloud artifacts repositories create "$REPO_NAME" \
+    --project "$PROJECT_ID" \
     --repository-format=docker \
     --location="$REGION" \
     --description="Anna AI Docker images"
@@ -54,6 +56,7 @@ echo -e "${YELLOW}Building and pushing Docker image...${NC}"
 echo "Image: $IMAGE_URL"
 
 gcloud builds submit \
+    --project "$PROJECT_ID" \
     --tag "$IMAGE_URL" \
     --timeout=20m \
     .
@@ -65,6 +68,7 @@ echo -e "${YELLOW}Deploying to Cloud Run...${NC}"
 
 # Deploy to Cloud Run
 gcloud run deploy "$SERVICE_NAME" \
+    --project "$PROJECT_ID" \
     --image "$IMAGE_URL" \
     --region "$REGION" \
     --platform managed \

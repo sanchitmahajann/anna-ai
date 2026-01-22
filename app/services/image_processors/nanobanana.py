@@ -118,7 +118,10 @@ class NanoBananaProcessor(ImageProcessor):
             content_parts = []
             
             # Add prompt first
-            generation_prompt = f"""Generate a photorealistic professional fashion image based on the provided inputs.
+            # Prepare generation prompt based on input type
+            if "sketch" in inputs:
+                # V2: Design Mode
+                generation_prompt = f"""Generate a photorealistic professional fashion image based on the provided inputs.
             
 CONTEXT & INSTRUCTIONS:
 {prompt}
@@ -137,6 +140,18 @@ TASK:
 4. **QUALITY**: The final image must be a high-quality, professional studio photograph, 8k resolution.
 
 Output only the final generated image."""
+            else:
+                # V1: Product Mode
+                generation_prompt = f"""Transform this product image into a professional e-commerce photograph.
+
+CONTEXT & INSTRUCTIONS:
+{prompt}
+
+TASK:
+1. Keep the product details exactly as shown in the input image.
+2. Place it in the suggested setting with the suggested model/lighting.
+3. Ensure high realism 8k resolution.
+4. Output only the transformed image."""
             
             content_parts.append(generation_prompt)
             
