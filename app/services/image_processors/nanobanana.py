@@ -140,6 +140,29 @@ TASK:
 4. **QUALITY**: The final image must be a high-quality, professional studio photograph, 8k resolution.
 
 Output only the final generated image."""
+            elif "pallu" in inputs:
+                # V3: Saree Mode
+                generation_prompt = f"""Generate a photorealistic professional fashion marketing photograph of a saree based on the provided inputs.
+
+CONTEXT & INSTRUCTIONS:
+{prompt}
+
+INPUTS PROVIDED:
+- Pallu fabric swatch (Input 'pallu')
+- Body fabric swatch (Input 'body_fabric')
+- Blouse fabric swatch (Input 'blouse')
+
+TASK:
+1. **SAREE COMPOSITION**: Create a complete saree ensemble using the provided fabric swatches.
+2. **FABRIC ACCURACY**: 
+    - Use the 'pallu' swatch for the decorative end piece draped over the shoulder.
+    - Use the 'body_fabric' swatch for the main drape and pleats.
+    - Use the 'blouse' swatch for the fitted top.
+    - **CRITICAL**: The patterns, textures, and colors from all swatches MUST be accurately represented in the final garment.
+3. **MODEL & STYLING**: Showcase the saree on an elegant Indian model with professional styling.
+4. **QUALITY**: High-quality, professional studio photograph, 8k resolution.
+
+Output only the final generated image."""
             else:
                 # V1: Product Mode
                 generation_prompt = f"""Transform this product image into a professional e-commerce photograph.

@@ -99,11 +99,11 @@ def create_app() -> FastAPI:
     config = get_config()
     
     app = FastAPI(
-        title="Anna AI - Product Image Processor",
+        title="Anna AI - Creative Image Studio",
         description=(
-            "AI-powered image processing service that transforms product photos "
-            "into professional e-commerce images using Gemini Vision analysis "
-            "and NanoBanana image generation."
+            "AI-powered creative service that transforms product photos, sketches, "
+            "and fabrics into professional marketing images using Gemini Vision "
+            "analysis and NanoBanana image generation."
         ),
         version="2.0.0",
         lifespan=lifespan,
